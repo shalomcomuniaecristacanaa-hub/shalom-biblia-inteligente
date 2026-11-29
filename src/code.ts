@@ -698,7 +698,7 @@ spresenter.ui.onmessage = async (raw: unknown) => {
       const category = String(msg.category ?? "");
       if (!["Ceia", "Palavra", "Dízimo"].includes(category)) throw new Error("Selecione Ceia, Palavra ou Dízimo.");
       const defaults = await spresenter.storage.get<GroupBackgrounds>(GROUP_BACKGROUNDS_KEY);
-      const source = defaults?.[category as keyof GroupBackgrounds] || (category !== "Palavra" ? defaults?.Palavra : "");
+      const source = String(msg.backgroundSource ?? "") || defaults?.[category as keyof GroupBackgrounds] || (category !== "Palavra" ? defaults?.Palavra : "");
       if (!source) throw new Error(`Não há imagem padrão configurada para ${category} nem para Palavra. Configure em Configuração → Imagens padrão por categoria.`);
       const resolved = await resolveBackground(source);
       const output = String(msg.output ?? "0");
