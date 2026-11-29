@@ -541,10 +541,13 @@
     }
     const title = String(asset?.title ?? asset?.name ?? (isWorshipwide ? "Fundo Worshipwide" : "Mídia local"));
     if (isImage) {
-      const outputs = await spresenter.outputs.list();
-      const outputInfo = outputs.find((item) => String(item.index) === output);
-      const width = Math.max(1280, Number(outputInfo?.width ?? 1920));
-      const height = Math.max(720, Number(outputInfo?.height ?? 1080));
+      const sourceWidth = Number(asset?.width ?? asset?.metadata?.width ?? 0);
+      const sourceHeight = Number(asset?.height ?? asset?.metadata?.height ?? 0);
+      const outputInfo = (await spresenter.outputs.list()).find((item) => String(item.index) === output);
+      const outputWidth = Math.max(1920, Number(outputInfo?.width ?? 1920));
+      const outputHeight = Math.max(1080, Number(outputInfo?.height ?? 1080));
+      const width = Math.min(7680, Math.max(outputWidth, sourceWidth || 3840));
+      const height = Math.min(7680, Math.max(outputHeight, sourceHeight || 2160));
       let imageSource = "";
       try {
         imageSource = await spresenter.thumbnails.render({
@@ -552,7 +555,7 @@
           asset: { guid, type: "image" }
         }, width, height) ?? "";
       } catch (error) {
-        console.warn(PLUGIN_TAG, "Falha ao gerar imagem em resolução de saída:", error);
+        console.warn(PLUGIN_TAG, "Falha ao gerar imagem em alta resolução:", error);
       }
       if (!imageSource) {
         throw new Error("O SPresenter não forneceu uma imagem renderizada para projeção. A mídia aparece na biblioteca, mas não foi possível obter sua imagem em resolução de saída.");
