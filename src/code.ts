@@ -594,7 +594,15 @@ spresenter.ui.onmessage = async (raw: unknown) => {
       await sendState();
       spresenter.ui.postMessage({ type: "notice", message: "Cena removida da biblioteca do Shalom." });
     }
-    else if (msg.type === "save-send-defaults") {\n      const defaults = msg.sendDefaults ?? {};\n      for (const key of ["coverOutput","coverLayer","backgroundOutput","backgroundLayer","contentOutput","contentLayer"]) { if (!/^\\d+$/.test(String(defaults[key] ?? ""))) throw new Error("Selecione saída e camada válidas para Capa, Fundo e Conteúdo."); }\n      await spresenter.storage.set(SEND_DEFAULTS_KEY, defaults); await sendState();\n      spresenter.ui.postMessage({type:"notice",message:"Destinos padrão de Capa, Fundo e Conteúdo salvos."});\n    } else if (msg.type === "save-song-playlist") {
+    else if (msg.type === "save-send-defaults") {
+      const defaults = msg.sendDefaults ?? {};
+      for (const key of ["coverOutput", "coverLayer", "backgroundOutput", "backgroundLayer", "contentOutput", "contentLayer"]) {
+        if (!/^\d+$/.test(String(defaults[key] ?? ""))) throw new Error("Selecione saída e camada válidas para Capa, Fundo e Conteúdo.");
+      }
+      await spresenter.storage.set(SEND_DEFAULTS_KEY, defaults);
+      await sendState();
+      spresenter.ui.postMessage({ type: "notice", message: "Destinos padrão de Capa, Fundo e Conteúdo salvos." });
+    } else if (msg.type === "save-song-playlist") {
       const songs = Array.isArray(msg.songs) ? msg.songs : [];
       if (songs.length > 100) throw new Error("A lista pode conter até 100 louvores.");
       const unique = songs.filter((song: any, index: number) => song?.guid && songs.findIndex((item: any) => item.guid === song.guid) === index).map((song: any) => ({ guid: String(song.guid), title: String(song.title || "Louvor"), artist: String(song.artist || "") }));
