@@ -490,16 +490,16 @@ async function presentLibraryBackground(msg: UiMessage) {
     const outputInfo = outputs.find((item: any) => String(item.index) === output);
     const width = Math.max(1280, Number((outputInfo as any)?.width ?? 1920));
     const height = Math.max(720, Number((outputInfo as any)?.height ?? 1080));
-    let imageSource = String(msg.thumbnail ?? (asset as any)?.thumbnailUrl ?? (asset as any)?.thumbnail ?? "");
-    if (!imageSource) {
-      try {
+    // Não projetar miniatura da lista: ela pode ser pequena/desfocada.
+    // Renderizar novamente na resolução da saída para a camada Fundo.
+    let imageSource = "";
+    try {
         imageSource = await spresenter.thumbnails.render({
           title,
           asset: { guid, type: "image" }
         }, width, height) ?? "";
-      } catch (error) {
-        console.warn(PLUGIN_TAG, "Falha ao gerar imagem para projeção:", error);
-      }
+    } catch (error) {
+      console.warn(PLUGIN_TAG, "Falha ao gerar imagem em resolução de saída:", error);
     }
     if (!imageSource) {
       throw new Error("O SPresenter não forneceu uma imagem renderizada para projeção. A mídia aparece na biblioteca, mas não foi possível obter sua imagem em resolução de saída.");
