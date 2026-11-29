@@ -542,16 +542,14 @@
       const outputInfo = outputs.find((item) => String(item.index) === output);
       const width = Math.max(1280, Number(outputInfo?.width ?? 1920));
       const height = Math.max(720, Number(outputInfo?.height ?? 1080));
-      let imageSource = String(msg.thumbnail ?? asset?.thumbnailUrl ?? asset?.thumbnail ?? "");
-      if (!imageSource) {
-        try {
-          imageSource = await spresenter.thumbnails.render({
-            title,
-            asset: { guid, type: "image" }
-          }, width, height) ?? "";
-        } catch (error) {
-          console.warn(PLUGIN_TAG, "Falha ao gerar imagem para projeção:", error);
-        }
+      let imageSource = "";
+      try {
+        imageSource = await spresenter.thumbnails.render({
+          title,
+          asset: { guid, type: "image" }
+        }, width, height) ?? "";
+      } catch (error) {
+        console.warn(PLUGIN_TAG, "Falha ao gerar imagem em resolução de saída:", error);
       }
       if (!imageSource) {
         throw new Error("O SPresenter não forneceu uma imagem renderizada para projeção. A mídia aparece na biblioteca, mas não foi possível obter sua imagem em resolução de saída.");
