@@ -483,26 +483,30 @@ async function presentLibraryBackground(msg: UiMessage) {
 
   const title = String((asset as any)?.title ?? (asset as any)?.name ?? (isWorshipwide ? "Fundo Worshipwide" : "Mídia local"));
 
-  // O endpoint interno de apresentação do SPresenter resolve temas e fundos
-  // por saída, mas não existe método live.present no SDK público. Para imagens,
-  // usamos o renderer de miniaturas do próprio SPresenter em resolução de saída
-  // e o elemento HTML já suportado pelo plugin; assim não enviamos uma
-  // apresentação image sem theme (que o renderer nativo deixa vazia).
+  // O SDK público ainda não expõe live.present. Até haver esse método,
+  // usamos o renderer do SPresenter, mas solicitamos resolução de alta definição
+  // (ou as dimensões originais quando o catálogo as informa), nunca a miniatura
+  // pequena usada apenas na lista. O HTML recebe a imagem retornada sem novo
+  // redimensionamento ou recompressão pelo plugin.
   if (isImage) {
-    const outputs = await spresenter.outputs.list();
-    const outputInfo = outputs.find((item: any) => String(item.index) === output);
-    const width = Math.max(1280, Number((outputInfo as any)?.width ?? 1920));
-    const height = Math.max(720, Number((outputInfo as any)?.height ?? 1080));
-    // Não projetar miniatura da lista: ela pode ser pequena/desfocada.
-    // Renderizar novamente na resolução da saída para a camada Fundo.
+    const sourceWidth = Number((asset as any)?.width ?? (asset as any)?.metadata?.width ?? 0);
+    const sourceHeight = Number((asset as any)?.height ?? (asset as any)?.metadata?.height ?? 0);
+    const outputInfo = (await spresenter.outputs.list()).find((item: any) => String(item.index) === output);
+    const outputWidth = Math.max(1920, Number((outputInfo as any)?.width ?? 1920));
+    const outputHeight = Math.max(1080, Number((outputInfo as any)?.height ?? 1080));
+    // Se a biblioteca informar o tamanho original, preserve-o. Caso contrário,
+    // peça 4K ao renderer em vez de limitar a imagem a Full HD. Limite técnico
+    // de 8K evita solicitações absurdas sem reduzir imagens comuns de alta resolução.
+    const width = Math.min(7680, Math.max(outputWidth, sourceWidth || 3840));
+    const height = Math.min(7680, Math.max(outputHeight, sourceHeight || 2160));
     let imageSource = "";
     try {
-        imageSource = await spresenter.thumbnails.render({
-          title,
-          asset: { guid, type: "image" }
-        }, width, height) ?? "";
+      imageSource = await spresenter.thumbnails.render({
+        title,
+        asset: { guid, type: "image" }
+      }, width, height) ?? "";
     } catch (error) {
-      console.warn(PLUGIN_TAG, "Falha ao gerar imagem em resolução de saída:", error);
+      console.warn(PLUGIN_TAG, "Falha ao gerar imagem em alta resolução:", error);
     }
     if (!imageSource) {
       throw new Error("O SPresenter não forneceu uma imagem renderizada para projeção. A mídia aparece na biblioteca, mas não foi possível obter sua imagem em resolução de saída.");
