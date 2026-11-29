@@ -79,7 +79,6 @@ try {
         $name = [System.IO.Path]::GetFileName($name)
         $extension = [System.IO.Path]::GetExtension($name).ToLowerInvariant()
         if ($extension -notin @(".ppt", ".pptx")) { throw "Selecione um arquivo .ppt ou .pptx." }
-        if ($request.ContentLength64 -gt 209715200) { throw "O arquivo excede o limite de 200 MB." }
         $safeName = [guid]::NewGuid().ToString("N") + $extension
         $path = Join-Path $uploadDir $safeName
         $stream = [System.IO.File]::Create($path)
