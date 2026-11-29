@@ -331,7 +331,7 @@
       spresenter.storage.get(LIGHTING_SCENES_KEY),
       spresenter.storage.get(MANAGED_DEVICES_KEY)
     ]);
-    spresenter.ui.postMessage({ type: "state", verses, outputs, layers, groupBackgrounds: groupBackgrounds ?? { Ceia: "", Palavra: "", "Dízimo": "" }, eventSchedules: eventSchedules ?? [], connectionSettings: connectionSettings ?? { grandmaIp: "", vmixIp: "" }, lightingScenes: lightingScenes ?? [], managedDevices: managedDevices ?? [] });
+    spresenter.ui.postMessage({ type: "state", verses, outputs, layers, groupBackgrounds: groupBackgrounds ?? { Ceia: "", Palavra: "", "Dízimo": "", Ofertas: "" }, eventSchedules: eventSchedules ?? [], connectionSettings: connectionSettings ?? { grandmaIp: "", vmixIp: "" }, lightingScenes: lightingScenes ?? [], managedDevices: managedDevices ?? [] });
   }
   function stagePresentation(title, elementId) {
     return {
@@ -738,7 +738,7 @@
         const backgrounds = msg.groupBackgrounds;
         await spresenter.storage.set(GROUP_BACKGROUNDS_KEY, backgrounds);
         await sendState();
-        spresenter.ui.postMessage({ type: "notice", message: "Imagens padrão de Ceia, Palavra e Dízimo salvas." });
+        spresenter.ui.postMessage({ type: "notice", message: "Imagens padrão de Ceia, Palavra, Dízimo e Ofertas salvas." });
       } else if (msg.type === "save-verse") {
         const verse = msg.verse;
         if (!verse?.id || !verse.reference?.trim() || !verse.text?.trim()) throw new Error("Preencha referência e texto.");
@@ -753,7 +753,7 @@
         await sendState();
       } else if (msg.type === "present-category-background") {
         const category = String(msg.category ?? "");
-        if (!["Ceia", "Palavra", "Dízimo"].includes(category)) throw new Error("Selecione Ceia, Palavra ou Dízimo.");
+        if (!["Ceia", "Palavra", "Dízimo", "Ofertas"].includes(category)) throw new Error("Selecione Ceia, Palavra, Dízimo ou Ofertas.");
         const defaults = await spresenter.storage.get(GROUP_BACKGROUNDS_KEY);
         const source = String(msg.backgroundSource ?? "") || defaults?.[category] || (category !== "Palavra" ? defaults?.Palavra : "");
         if (!source) throw new Error(`Não há imagem padrão configurada para ${category} nem para Palavra. Configure em Configuração → Imagens padrão por categoria.`);
