@@ -94,6 +94,7 @@
   const CONNECTION_SETTINGS_KEY = "shalom.connection-settings.v1";
   const LIGHTING_SCENES_KEY = "shalom.lighting-scenes.v1";
   const SONG_PLAYLIST_KEY = "shalom.song-playlist.v1";
+  const SEND_DEFAULTS_KEY = "shalom.send-defaults.v1";
   const MANAGED_DEVICES_KEY = "shalom.managed-devices.v1";
   const PLUGIN_TAG = "[Shalom Bíblia]";
   const prepared = /* @__PURE__ */ new Set();
@@ -322,7 +323,7 @@
     return await spresenter.storage.get(STORE_KEY) ?? [];
   }
   async function sendState() {
-    const [verses, outputs, layers, groupBackgrounds, eventSchedules, connectionSettings, lightingScenes, managedDevices, songPlaylist] = await Promise.all([
+    const [verses, outputs, layers, groupBackgrounds, eventSchedules, connectionSettings, lightingScenes, managedDevices, songPlaylist, sendDefaults] = await Promise.all([
       getVerses(),
       spresenter.outputs.list(),
       spresenter.layers.list(),
@@ -333,7 +334,7 @@
       spresenter.storage.get(MANAGED_DEVICES_KEY),
       spresenter.storage.get(SONG_PLAYLIST_KEY)
     ]);
-    spresenter.ui.postMessage({ type: "state", verses, outputs, layers, groupBackgrounds: groupBackgrounds ?? { Ceia: "", Palavra: "", "Dízimo": "", Ofertas: "" }, eventSchedules: eventSchedules ?? [], connectionSettings: connectionSettings ?? { grandmaIp: "", vmixIp: "" }, lightingScenes: lightingScenes ?? [], managedDevices: managedDevices ?? [], songPlaylist: songPlaylist ?? [] });
+    spresenter.ui.postMessage({ type: "state", verses, outputs, layers, groupBackgrounds: groupBackgrounds ?? { Ceia: "", Palavra: "", "Dízimo": "", Ofertas: "" }, eventSchedules: eventSchedules ?? [], connectionSettings: connectionSettings ?? { grandmaIp: "", vmixIp: "" }, lightingScenes: lightingScenes ?? [], managedDevices: managedDevices ?? [], songPlaylist: songPlaylist ?? [], sendDefaults: sendDefaults ?? { coverOutput: "0", coverLayer: "0", backgroundOutput: "0", backgroundLayer: "1", contentOutput: "0", contentLayer: "0" } });
   }
   function stagePresentation(title, elementId) {
     return {
@@ -647,6 +648,14 @@
         await spresenter.storage.set(LIGHTING_SCENES_KEY, scenes.filter((item) => item.id !== msg.id));
         await sendState();
         spresenter.ui.postMessage({ type: "notice", message: "Cena removida da biblioteca do Shalom." });
+      } else if (msg.type === "save-send-defaults") {
+        const defaults = msg.sendDefaults ?? {};
+        for (const key of ["coverOutput", "coverLayer", "backgroundOutput", "backgroundLayer", "contentOutput", "contentLayer"]) {
+          if (!/^\d+$/.test(String(defaults[key] ?? ""))) throw new Error("Selecione saída e camada válidas para Capa, Fundo e Conteúdo.");
+        }
+        await spresenter.storage.set(SEND_DEFAULTS_KEY, defaults);
+        await sendState();
+        spresenter.ui.postMessage({ type: "notice", message: "Destinos padrão de Capa, Fundo e Conteúdo salvos." });
       } else if (msg.type === "save-song-playlist") {
         const songs = Array.isArray(msg.songs) ? msg.songs : [];
         if (songs.length > 100) throw new Error("A lista pode conter até 100 louvores.");
