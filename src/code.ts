@@ -9,7 +9,7 @@ const EVENT_SCHEDULES_KEY = "shalom.event-schedules.v1";
 const CONNECTION_SETTINGS_KEY = "shalom.connection-settings.v1";
 const LIGHTING_SCENES_KEY = "shalom.lighting-scenes.v1";
 const MANAGED_DEVICES_KEY = "shalom.managed-devices.v1";
-type GroupBackgrounds = { Ceia: string; Palavra: string; Dízimo: string };
+type GroupBackgrounds = { Ceia: string; Palavra: string; Dízimo: string; Ofertas: string };
 const PLUGIN_TAG = "[Shalom Bíblia]";
 const prepared = new Set<string>();
 const previousBackgrounds = new Map<string, unknown>();
@@ -253,7 +253,7 @@ async function sendState() {
     spresenter.storage.get<any[]>(LIGHTING_SCENES_KEY),
     spresenter.storage.get<ManagedDevice[]>(MANAGED_DEVICES_KEY)
   ]);
-  spresenter.ui.postMessage({ type: "state", verses, outputs, layers, groupBackgrounds: groupBackgrounds ?? { Ceia: "", Palavra: "", "Dízimo": "" }, eventSchedules: eventSchedules ?? [], connectionSettings: connectionSettings ?? { grandmaIp: "", vmixIp: "" }, lightingScenes: lightingScenes ?? [], managedDevices: managedDevices ?? [] });
+  spresenter.ui.postMessage({ type: "state", verses, outputs, layers, groupBackgrounds: groupBackgrounds ?? { Ceia: "", Palavra: "", "Dízimo": "", Ofertas: "" }, eventSchedules: eventSchedules ?? [], connectionSettings: connectionSettings ?? { grandmaIp: "", vmixIp: "" }, lightingScenes: lightingScenes ?? [], managedDevices: managedDevices ?? [] });
 }
 function stagePresentation(title: string, elementId: string) {
   return {
@@ -681,7 +681,7 @@ spresenter.ui.onmessage = async (raw: unknown) => {
       const backgrounds = msg.groupBackgrounds as GroupBackgrounds;
       await spresenter.storage.set(GROUP_BACKGROUNDS_KEY, backgrounds);
       await sendState();
-      spresenter.ui.postMessage({ type: "notice", message: "Imagens padrão de Ceia, Palavra e Dízimo salvas." });
+      spresenter.ui.postMessage({ type: "notice", message: "Imagens padrão de Ceia, Palavra, Dízimo e Ofertas salvas." });
     }
     else if (msg.type === "save-verse") {
       const verse = msg.verse as Verse;
@@ -696,7 +696,7 @@ spresenter.ui.onmessage = async (raw: unknown) => {
       await sendState();
     } else if (msg.type === "present-category-background") {
       const category = String(msg.category ?? "");
-      if (!["Ceia", "Palavra", "Dízimo"].includes(category)) throw new Error("Selecione Ceia, Palavra ou Dízimo.");
+      if (!["Ceia", "Palavra", "Dízimo", "Ofertas"].includes(category)) throw new Error("Selecione Ceia, Palavra, Dízimo ou Ofertas.");
       const defaults = await spresenter.storage.get<GroupBackgrounds>(GROUP_BACKGROUNDS_KEY);
       const source = String(msg.backgroundSource ?? "") || defaults?.[category as keyof GroupBackgrounds] || (category !== "Palavra" ? defaults?.Palavra : "");
       if (!source) throw new Error(`Não há imagem padrão configurada para ${category} nem para Palavra. Configure em Configuração → Imagens padrão por categoria.`);
