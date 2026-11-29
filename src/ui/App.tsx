@@ -4,6 +4,8 @@ import { onMessage, postMessage } from "@spresenter/plugin-sdk/ui";
 type Verse = { id: string; reference: string; text: string; group: string; background: string; theme: string; book?: string };
 type Output = { index: number; name?: string };
 type Layer = { index: number; name?: string };
+type SendDefaults = { coverOutput: string; coverLayer: string; backgroundOutput: string; backgroundLayer: string; contentOutput: string; contentLayer: string };
+const blankSendDefaults = (): SendDefaults => ({coverOutput:"0",coverLayer:"0",backgroundOutput:"0",backgroundLayer:"1",contentOutput:"0",contentLayer:"0"});
 type ConnectionSettings = { grandmaIp: string; vmixIp: string; vmixPort: string | number };
 type ManagedDevice = { id: string; name: string; kind: "vmix" | "agent" | "other"; host: string; port: number; healthPath: string; enabled: boolean; lastStatus?: "online" | "offline" | "unknown"; lastCheckedAt?: string; lastError?: string };
 type LightingGroup = { id: string; name: string; intensity: number; color: string; movement: string; colorBehavior: string; speed: number; strobe: number; grandmaGroup?: string; grandmaPositionPreset?: string };
@@ -47,6 +49,7 @@ export function App() {
   const [contentLayer, setContentLayer] = useState("0");
   const [backgroundLayer, setBackgroundLayer] = useState("1");
   const [captureLayer, setCaptureLayer] = useState("0");
+  const [sendDefaults, setSendDefaults] = useState<SendDefaults>(blankSendDefaults());
   const [tab, setTab] = useState<"dashboard" | "scheduler" | "live" | "library" | "favorites" | "add" | "settings" | "lighting" | "categoryImages">("dashboard");
   const [bibleReference, setBibleReference] = useState("");
   const [bibleVersion, setBibleVersion] = useState("nvi");
@@ -451,7 +454,7 @@ export function App() {
       if (m.type === "open-youtube-url") { try { const parsed = new URL(String(m.url)); const id = parsed.hostname === "youtu.be" ? parsed.pathname.slice(1) : parsed.searchParams.get("v") || parsed.pathname.match(/\/embed\/([^/]+)/)?.[1] || ""; if (!/^[A-Za-z0-9_-]{11}$/.test(id)) throw new Error("Não foi possível identificar o vídeo do YouTube."); setYoutubeEmbedUrl("https://www.youtube-nocookie.com/embed/" + id + "?enablejsapi=1&autoplay=1&origin=" + encodeURIComponent(window.location.origin)); setYoutubePlaybackStatus("Player aberto; aguardando confirmação de reprodução."); } catch (e) { setNotice(e instanceof Error ? e.message : "URL do YouTube inválida."); } }
       if (m.type === "state") {
         setSongPlaylist(m.songPlaylist ?? []);
-        setVerses(m.verses ?? []); setOutputs(m.outputs ?? []); setLayers(m.layers ?? []); setEventSchedules(m.eventSchedules ?? []); setConnectionSettings(m.connectionSettings ?? blankConnections()); setManagedDevices(m.managedDevices ?? []); setLightingScenes(m.lightingScenes ?? []); setGroupBackgrounds(m.groupBackgrounds ?? { Ceia: "", Palavra: "", "Dízimo": "" });
+        setSendDefaults({...blankSendDefaults(), ...(m.sendDefaults ?? {})}); setVerses(m.verses ?? []); setOutputs(m.outputs ?? []); setLayers(m.layers ?? []); setEventSchedules(m.eventSchedules ?? []); setConnectionSettings(m.connectionSettings ?? blankConnections()); setManagedDevices(m.managedDevices ?? []); setLightingScenes(m.lightingScenes ?? []); setGroupBackgrounds(m.groupBackgrounds ?? { Ceia: "", Palavra: "", "Dízimo": "" });
         const ls = (m.layers ?? []) as Layer[];
         const content = ls.find(l => /conte[uú]do/i.test(l.name ?? ""));
         const bg = ls.find(l => /fundo|background/i.test(l.name ?? ""));
@@ -972,6 +975,18 @@ export function App() {
       <div className="actions"><button className="primary" disabled={!verse.reference.trim() || !verse.text.trim()} onClick={save}>{editing ? "Salvar alterações" : "Salvar nos favoritos"}</button><button className="ghost" onClick={() => { setVerse(blank()); setEditing(false); setTab("favorites"); }}>Cancelar</button></div>
     </section>}
     {tab === "settings" && <>
+    <section className="card">
+      <small>DESTINOS PADRÃO DE ENVIO</small><h2>Configurações de envio por camada</h2>
+      <p className="hint">Defina separadamente a saída e a camada usadas para Capa, Fundo e Conteúdo. Essas opções ficam salvas no plugin.</p>
+      {([
+        ["Capa","coverOutput","coverLayer"],["Fundo","backgroundOutput","backgroundLayer"],["Conteúdo","contentOutput","contentLayer"]
+      ] as const).map(([label,outputKey,layerKey])=><div className="importbox" key={label}>
+        <strong>{label}</strong><div className="twocol">
+          <label>Saída<select value={sendDefaults[outputKey]} onChange={e=>setSendDefaults(v=>({...v,[outputKey]:e.target.value}))}>{outputs.map(o=><option key={o.index} value={String(o.index)}>{o.name||"Saída "+o.index} (#{o.index})</option>)}</select></label>
+          <label>Camada<select value={sendDefaults[layerKey]} onChange={e=>setSendDefaults(v=>({...v,[layerKey]:e.target.value}))}>{layerOptions}</select></label>
+        </div></div>)}
+      <button className="primary" onClick={()=>postMessage({type:"save-send-defaults",sendDefaults})}>Salvar destinos padrão</button>
+    </section>
     <section className="card">
       <small>PADRÃO VISUAL DAS MINISTRAÇÕES</small><h2>Imagens padrão por categoria</h2>
       <p className="hint">Escolha uma imagem para cada momento. Ela será usada nos versículos da categoria correspondente quando o favorito não tiver imagem própria.</p>
