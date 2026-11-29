@@ -21,3 +21,14 @@ Identificar o texto bíblico que entrou ao vivo, interpretar seu tema e selecion
 Para gerar o ZIP: `npm run package`.
 
 **Atenção:** ainda é uma versão de desenvolvimento. Faça os testes com uma saída de teste, nunca durante a projeção de um culto. Não coloque chaves de API no Git.
+
+
+## Inicializacao com um clique (Windows)
+
+Depois de baixar ou clonar o repositorio completo, execute **INICIAR-SHALOM.bat** na pasta principal. O inicializador:
+- verifica e inicia a ponte PowerPoint local (porta 17843), se ainda nao estiver ativa;
+- verifica e inicia a ponte GrandMA2 local (porta 17842), se Node.js estiver instalado e a ponte ainda nao estiver ativa;
+- tenta localizar e abrir o SPresenter pelo menu Iniciar ou por um atalho do Windows;
+- registra o resultado em `%TEMP%\Shalom-Inicializador.log`.
+
+Mantenha as janelas auxiliares em execucao durante o uso. O plugin continua sendo carregado pelo proprio SPresenter conforme a configuracao de plugins dessa instalacao. O inicializador nao instala nem ativa o plugin automaticamente. Se o SPresenter nao for localizado, abra-o manualmente; as pontes ainda serao verificadas.
