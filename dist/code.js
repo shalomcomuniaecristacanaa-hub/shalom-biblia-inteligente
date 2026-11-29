@@ -755,7 +755,7 @@
         const category = String(msg.category ?? "");
         if (!["Ceia", "Palavra", "Dízimo"].includes(category)) throw new Error("Selecione Ceia, Palavra ou Dízimo.");
         const defaults = await spresenter.storage.get(GROUP_BACKGROUNDS_KEY);
-        const source = defaults?.[category] || (category !== "Palavra" ? defaults?.Palavra : "");
+        const source = String(msg.backgroundSource ?? "") || defaults?.[category] || (category !== "Palavra" ? defaults?.Palavra : "");
         if (!source) throw new Error(`Não há imagem padrão configurada para ${category} nem para Palavra. Configure em Configuração → Imagens padrão por categoria.`);
         const resolved = await resolveBackground(source);
         const output = String(msg.output ?? "0");
