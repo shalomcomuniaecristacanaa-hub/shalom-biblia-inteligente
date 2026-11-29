@@ -47,7 +47,7 @@ export function App() {
   const [contentLayer, setContentLayer] = useState("0");
   const [backgroundLayer, setBackgroundLayer] = useState("1");
   const [captureLayer, setCaptureLayer] = useState("0");
-  const [tab, setTab] = useState<"dashboard" | "scheduler" | "live" | "library" | "favorites" | "add" | "settings" | "lighting">("dashboard");
+  const [tab, setTab] = useState<"dashboard" | "scheduler" | "live" | "library" | "favorites" | "add" | "settings" | "lighting" | "categoryImages">("dashboard");
   const [bibleReference, setBibleReference] = useState("");
   const [bibleVersion, setBibleVersion] = useState("nvi");
   const bibleVersions = [
@@ -669,6 +669,7 @@ export function App() {
       <button className={tab === "live" ? "active" : ""} onClick={() => setTab("live")}>● Culto ao Vivo</button>
       <button className={tab === "lighting" ? "active" : ""} onClick={() => setTab("lighting")}>✦ Estúdio de iluminação</button>
       <button className={tab === "library" ? "active" : ""} onClick={() => { setTab("library"); setLoadingLibrary(true); postMessage({ type: "list-library", assetType: libraryType }); }}>▤ Biblioteca SPresenter</button>
+      <button className={tab === "categoryImages" ? "active" : ""} onClick={() => setTab("categoryImages")}>▧ Imagens do culto</button>
       <button className={tab === "favorites" ? "active" : ""} onClick={() => setTab("favorites")}>★ Favoritos</button>
       <button className={tab === "add" ? "active" : ""} onClick={() => { setTab("add"); if (!verse.id) setVerse(blank()); }}>＋ Adicionar</button>
       <button className={tab === "settings" ? "active" : ""} onClick={() => setTab("settings")}>⚙ Configurações</button>
@@ -882,6 +883,24 @@ export function App() {
       <button className="ghost" disabled={loadingLibrary} onClick={() => { setLoadingLibrary(true); postMessage({ type: "list-library", assetType: libraryType }); }}>{loadingLibrary ? "Atualizando..." : "Atualizar lista"}</button>
       {libraryAssets.length === 0 ? <p className="hint">{loadingLibrary ? "Carregando biblioteca..." : "Nenhum item encontrado nesta categoria."}</p> : libraryAssets.map((asset: any) => <div className="verse" key={asset.guid}><div className="verse-head"><div><strong>{asset.title || asset.name || "Item sem título"}</strong><small>{asset.type || "Arquivo"}{asset.artist ? " • " + asset.artist : ""}</small></div><button className="go" onClick={() => { if (asset.type === "music") postMessage({ type: "present-song", guid: asset.guid, index: 0, output, contentLayer }); else postMessage({ type: "open-media" }); }}> {asset.type === "music" ? "▶ Enviar" : "Abrir mídia"} </button></div></div>)}
       <p className="hint">Louvores podem ser enviados diretamente para a camada Conteúdo. Para imagens, vídeos e apresentações, a lista permite localizar o item e abrir o painel nativo de mídia; o SDK não documenta uma operação genérica para projetar esses tipos.</p>
+    </section>}
+    {tab === "categoryImages" && <section className="card">
+      <small>IMAGENS CONFIGURADAS</small><h2>Imagens do culto</h2>
+      <p className="hint">Aqui aparecem as imagens cadastradas em Configurações. Envie o fundo de uma categoria ao telão ou remova o fundo atual.</p>
+      <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(220px,1fr))",gap:12}}>
+        {(["Ceia", "Palavra", "Dízimo", "Ofertas"] as const).map(category => {
+          const source = groupBackgrounds[category];
+          return <div className="importbox" key={category}>
+            <strong>{category}</strong>
+            {source ? <img src={source} alt={"Imagem configurada para "+category} style={{display:"block",width:"100%",aspectRatio:"16/9",objectFit:"contain",marginTop:8,borderRadius:8}} /> : <div style={{marginTop:8,aspectRatio:"16/9",display:"grid",placeItems:"center",background:"rgba(120,120,120,.12)",borderRadius:8}}>Nenhuma imagem configurada</div>}
+            <div className="actions" style={{marginTop:10}}>
+              <button className="primary" disabled={!source} onClick={() => postMessage({type:"present-category-background",category,backgroundSource:source,output,backgroundLayer})}>Enviar ao telão</button>
+              <button className="ghost" onClick={() => postMessage({type:"clear-background",output,backgroundLayer})}>Remover do telão</button>
+            </div>
+          </div>;
+        })}
+      </div>
+      <button className="ghost" style={{marginTop:12}} onClick={() => setTab("settings")}>Gerenciar imagens em Configurações</button>
     </section>}
     {tab === "favorites" && <>
       <section className="card">
