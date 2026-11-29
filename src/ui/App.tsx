@@ -8,7 +8,7 @@ type SendDefaults = { coverOutput: string; coverLayer: string; backgroundOutput:
 const blankSendDefaults = (): SendDefaults => ({coverOutput:"0",coverLayer:"0",backgroundOutput:"0",backgroundLayer:"1",contentOutput:"0",contentLayer:"0"});
 type ConnectionSettings = { grandmaIp: string; vmixIp: string; vmixPort: string | number };
 type ManagedDevice = { id: string; name: string; kind: "vmix" | "agent" | "other"; host: string; port: number; healthPath: string; enabled: boolean; lastStatus?: "online" | "offline" | "unknown"; lastCheckedAt?: string; lastError?: string };
-type LightingGroup = { id: string; name: string; intensity: number; color: string; movement: string; colorBehavior: string; speed: number; strobe: number; grandmaGroup?: string; grandmaPositionPreset?: string };
+type LightingGroup = { id: string; name: string; intensity: number; color: string; movement: string; colorBehavior: string; speed: number; strobe: number; grandmaGroup?: string; grandmaPositionPreset?: string; grandmaPresets?: Record<string,string> };
 type LightingScene = { id: string; name: string; preset: string; transition: number; groups: LightingGroup[] };
 const defaultLightingGroups = (): LightingGroup[] => [
   { id: "front", name: "Par LED frente", grandmaGroup: "2", intensity: 100, color: "#ffffff", movement: "fixed", colorBehavior: "static", speed: 30, strobe: 0 },
@@ -325,21 +325,24 @@ export function App() {
     }
     const commands:string[] = [];
     for (const item of mapped) {
-      const hex = String(item.group.color || "#ffffff").replace("#","");
-      if (!/^[0-9a-fA-F]{6}$/.test(hex)) { setGrandmaBridgeStatus("Cor inválida no grupo "+item.group.name+"."); return; }
-      const r = Math.round(parseInt(hex.slice(0,2),16)/255*100);
-      const g = Math.round(parseInt(hex.slice(2,4),16)/255*100);
-      const b = Math.round(parseInt(hex.slice(4,6),16)/255*100);
-      // grandMA2: selecione o grupo e aplique o atributo explicitamente.
-      // "Dim" é o nome de biblioteca usual do atributo de intensidade; RGB
-      // usa os três atributos separados quando disponíveis no perfil do fixture.
-      commands.push('Group '+item.maGroup+' Attribute "Dim" At '+Math.max(0,Math.min(100,Math.round(item.group.intensity))));
-      commands.push('Group '+item.maGroup+' Attribute "ColorRGB1" At '+r);
-      commands.push('Group '+item.maGroup+' Attribute "ColorRGB2" At '+g);
-      commands.push('Group '+item.maGroup+' Attribute "ColorRGB3" At '+b);
-      const positionPreset = Number(item.group.grandmaPositionPreset);
-      if (item.group.movement !== "fixed" && Number.isInteger(positionPreset) && positionPreset > 0 && positionPreset <= 9999) {
-        commands.push("Group "+item.maGroup+" At Preset 2."+positionPreset);
+      // A GrandMA2 aplica valores armazenados no show por meio de presets.
+      // O comando validado pelo operador é: Group 3 At Preset 4.11.
+      // Não inventamos nomes de atributos (Dim/ColorRGB), pois variam conforme
+      // o fixture e o perfil. Cada grupo envia somente os presets mapeados.
+      const configuredPresets = item.group.grandmaPresets ?? {};
+      const presetEntries = Object.entries(configuredPresets)
+        .map(([type, number]) => ({ type: Number(type), number: String(number ?? "").trim() }))
+        .filter(entry => entry.number !== "");
+      if (!presetEntries.some(entry => entry.type === 2) && String(item.group.grandmaPositionPreset ?? "").trim()) {
+        presetEntries.push({ type: 2, number: String(item.group.grandmaPositionPreset).trim() });
+      }
+      for (const preset of presetEntries) {
+        const presetNumber = Number(preset.number);
+        if (!Number.isInteger(preset.type) || preset.type < 1 || preset.type > 12 || !Number.isInteger(presetNumber) || presetNumber < 1 || presetNumber > 9999) {
+          setGrandmaBridgeStatus("Preset inválido no grupo "+item.group.name+". Use tipo 1–12 e número 1–9999.");
+          return;
+        }
+        commands.push("Group "+item.maGroup+" At Preset "+preset.type+"."+presetNumber);
       }
     }
     const hasErrors = (value:string) => /Error\s*#\s*\d+|UNKNOWN COMMAND|SYNTAX ERROR|ILLEGAL COMMAND|OBJECT DOES NOT EXIST/i.test(value);
@@ -716,7 +719,8 @@ export function App() {
     </section>}
     {tab === "lighting" && <section className="card">
       <div className="lighting-studio-heading"><small>ESTÚDIO DE ILUMINAÇÃO · SIMULAÇÃO REALISTA</small><h2>Crie cenas para o palco</h2></div>
-      <p className="hint">Prévia local segura: sem aparelhos conectados e sem envio de comandos à GrandMA2. Configure grupos, cores, movimentos e salve suas cenas para testar.</p>
+      <p className="hint">Prévia local segura: sem aparelhos conectados e sem envio de comandos à GrandMA2. Configure os grupos e associe os presets reais do show. O envio usa comandos “Group X At Preset tipo.número”; cor, intensidade, estrobo e animações da prévia não são convertidos em valores inexistentes na mesa.</p>
+      <div className="importbox"><strong>Catálogo do show GrandMA2</strong><p className="hint">Leia os grupos, os 12 tipos de presets, sequences e macros para consultar o que já existe na mesa antes de mapear cada grupo.</p><button className="ghost" disabled={grandmaCatalogLoading} onClick={readGrandmaCatalog}>{grandmaCatalogLoading ? "Lendo show da mesa..." : "↻ Carregar funções e presets da GrandMA2"}</button>{grandmaBridgeStatus && <p className="hint">{grandmaBridgeStatus}</p>}{grandmaCatalog.length>0 && <p className="hint">{grandmaCatalog.length} categorias consultadas. Consulte o conteúdo completo em Configurações → Biblioteca da GrandMA2.</p>}</div>
       <label>Nome da cena<input value={lightingName} onChange={e => setLightingName(e.target.value)} /></label>
       <label>Preset<select value={lightingPreset} onChange={e => { const id=e.target.value; setLightingPreset(id); const preset=lightingPresets.find(p=>p.id===id); if (!preset) return; setLightingGroups(groups=>groups.map(g=>({...g,color:preset.color,movement:preset.movement,colorBehavior:preset.colorBehavior,strobe:(preset as any).strobe ?? 0}))); }}><option value="custom">Personalizado</option>{lightingPresets.map(p=><option key={p.id} value={p.id}>{p.name} — {p.description}</option>)}</select></label>
       <label>Transição (segundos)<input type="number" min="0" max="60" value={lightingTransition} onChange={e=>setLightingTransition(Math.max(0,Math.min(60,Number(e.target.value)||0)))}/></label>
@@ -742,7 +746,10 @@ export function App() {
       </div>
       <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(220px,1fr))",gap:12}}>
       {lightingGroups.map((g,i)=><div className="importbox" key={g.id}><strong>{g.name}</strong>
-        <label>Group na GrandMA2<input type="number" min="1" max="9999" value={g.grandmaGroup ?? ""} placeholder="Ex.: 1" onChange={e=>setLightingGroups(gs=>gs.map((x,j)=>j===i?{...x,grandmaGroup:e.target.value}:x))}/></label><label>Preset Position MA2 (opcional)<input type="number" min="1" max="9999" value={g.grandmaPositionPreset ?? ""} placeholder="Ex.: 3" onChange={e=>setLightingGroups(gs=>gs.map((x,j)=>j===i?{...x,grandmaPositionPreset:e.target.value}:x))}/></label><label>Cor<input type="color" value={g.color} onChange={e=>setLightingGroups(gs=>gs.map((x,j)=>j===i?{...x,color:e.target.value}:x))}/></label>
+        <label>Group na GrandMA2<input type="number" min="1" max="9999" value={g.grandmaGroup ?? ""} placeholder="Ex.: 3" onChange={e=>setLightingGroups(gs=>gs.map((x,j)=>j===i?{...x,grandmaGroup:e.target.value}:x))}/></label>
+        <details className="importbox" style={{margin:"8px 0"}}><summary style={{cursor:"pointer",fontWeight:700}}>Mapear presets da mesa (tipos 1–12)</summary><p className="hint">Informe o número do preset que já existe na GrandMA2. O comando gerado será “Group {g.grandmaGroup || "X"} At Preset tipo.número”. Deixe em branco o que não quiser aplicar.</p>
+        {([{id:1,name:"Dimmer"},{id:2,name:"Position"},{id:3,name:"Gobo"},{id:4,name:"Color"},{id:5,name:"Beam"},{id:6,name:"Focus"},{id:7,name:"Shapers"},{id:8,name:"Video"},{id:9,name:"Control"},{id:10,name:"Sound"},{id:11,name:"Media"},{id:12,name:"3D"}]).map(p=><label key={p.id}>{p.id} · {p.name}<input type="number" min="1" max="9999" value={(g.grandmaPresets?.[String(p.id)] ?? (p.id===2 ? g.grandmaPositionPreset : "")) || ""} placeholder="Não aplicar" onChange={e=>setLightingGroups(gs=>gs.map((x,j)=>j===i?{...x,grandmaPresets:{...(x.grandmaPresets||{}),[String(p.id)]:e.target.value},...(p.id===2?{grandmaPositionPreset:e.target.value}:{})}:x))}/></label>)}</details>
+        <label>Cor (prévia)<input type="color" value={g.color} onChange={e=>setLightingGroups(gs=>gs.map((x,j)=>j===i?{...x,color:e.target.value}:x))}/></label>
         <label>Intensidade: {g.intensity}%<input type="range" min="0" max="100" value={g.intensity} onChange={e=>setLightingGroups(gs=>gs.map((x,j)=>j===i?{...x,intensity:Number(e.target.value)}:x))}/></label>
         <label>Movimento<select value={g.movement} onChange={e=>setLightingGroups(gs=>gs.map((x,j)=>j===i?{...x,movement:e.target.value}:x))}><option value="fixed">Fixo</option><option value="sweep">Varredura</option><option value="circle">Circular</option></select></label>
         <label>Comportamento de cor<select value={g.colorBehavior} onChange={e=>setLightingGroups(gs=>gs.map((x,j)=>j===i?{...x,colorBehavior:e.target.value}:x))}><option value="static">Estática</option><option value="wave">Onda</option><option value="rainbow">Ciclo</option><option value="pulse">Pulso</option><option value="chase">Perseguição</option></select></label>
