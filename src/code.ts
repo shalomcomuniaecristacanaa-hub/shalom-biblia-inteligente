@@ -8,6 +8,7 @@ const GROUP_BACKGROUNDS_KEY = "shalom.group-backgrounds.v1";
 const EVENT_SCHEDULES_KEY = "shalom.event-schedules.v1";
 const CONNECTION_SETTINGS_KEY = "shalom.connection-settings.v1";
 const LIGHTING_SCENES_KEY = "shalom.lighting-scenes.v1";
+const SONG_PLAYLIST_KEY = "shalom.song-playlist.v1";
 const MANAGED_DEVICES_KEY = "shalom.managed-devices.v1";
 type GroupBackgrounds = { Ceia: string; Palavra: string; Dízimo: string; Ofertas: string };
 const PLUGIN_TAG = "[Shalom Bíblia]";
@@ -245,15 +246,16 @@ async function getVerses(): Promise<Verse[]> {
   return (await spresenter.storage.get<Verse[]>(STORE_KEY)) ?? [];
 }
 async function sendState() {
-  const [verses, outputs, layers, groupBackgrounds, eventSchedules, connectionSettings, lightingScenes, managedDevices] = await Promise.all([
+  const [verses, outputs, layers, groupBackgrounds, eventSchedules, connectionSettings, lightingScenes, managedDevices, songPlaylist] = await Promise.all([
     getVerses(), spresenter.outputs.list(), spresenter.layers.list(),
     spresenter.storage.get<GroupBackgrounds>(GROUP_BACKGROUNDS_KEY),
     spresenter.storage.get<any[]>(EVENT_SCHEDULES_KEY),
     spresenter.storage.get<any>(CONNECTION_SETTINGS_KEY),
     spresenter.storage.get<any[]>(LIGHTING_SCENES_KEY),
-    spresenter.storage.get<ManagedDevice[]>(MANAGED_DEVICES_KEY)
+    spresenter.storage.get<ManagedDevice[]>(MANAGED_DEVICES_KEY),
+    spresenter.storage.get<any[]>(SONG_PLAYLIST_KEY)
   ]);
-  spresenter.ui.postMessage({ type: "state", verses, outputs, layers, groupBackgrounds: groupBackgrounds ?? { Ceia: "", Palavra: "", "Dízimo": "", Ofertas: "" }, eventSchedules: eventSchedules ?? [], connectionSettings: connectionSettings ?? { grandmaIp: "", vmixIp: "" }, lightingScenes: lightingScenes ?? [], managedDevices: managedDevices ?? [] });
+  spresenter.ui.postMessage({ type: "state", verses, outputs, layers, groupBackgrounds: groupBackgrounds ?? { Ceia: "", Palavra: "", "Dízimo": "", Ofertas: "" }, eventSchedules: eventSchedules ?? [], connectionSettings: connectionSettings ?? { grandmaIp: "", vmixIp: "" }, lightingScenes: lightingScenes ?? [], managedDevices: managedDevices ?? [], songPlaylist: songPlaylist ?? [] });
 }
 function stagePresentation(title: string, elementId: string) {
   return {
@@ -591,7 +593,14 @@ spresenter.ui.onmessage = async (raw: unknown) => {
       await sendState();
       spresenter.ui.postMessage({ type: "notice", message: "Cena removida da biblioteca do Shalom." });
     }
-    else if (msg.type === "save-event-schedule") {
+    else if (msg.type === "save-song-playlist") {
+      const songs = Array.isArray(msg.songs) ? msg.songs : [];
+      if (songs.length > 100) throw new Error("A lista pode conter até 100 louvores.");
+      const unique = songs.filter((song: any, index: number) => song?.guid && songs.findIndex((item: any) => item.guid === song.guid) === index).map((song: any) => ({ guid: String(song.guid), title: String(song.title || "Louvor"), artist: String(song.artist || "") }));
+      await spresenter.storage.set(SONG_PLAYLIST_KEY, unique);
+      await sendState();
+      spresenter.ui.postMessage({ type: "notice", message: "Lista de apresentação de louvores salva." });
+    } else if (msg.type === "save-event-schedule") {
       const schedule = msg.schedule;
       if (!schedule?.id || !schedule.name?.trim() || !/^\d{4}-\d{2}-\d{2}$/.test(schedule.date) || !/^\d{2}:\d{2}$/.test(schedule.time)) throw new Error("Informe nome, data e horário válidos para o evento.");
       const schedules = await spresenter.storage.get<any[]>(EVENT_SCHEDULES_KEY) ?? [];
