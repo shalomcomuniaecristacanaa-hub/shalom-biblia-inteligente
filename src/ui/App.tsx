@@ -797,7 +797,7 @@ export function App() {
         <small>FUNDOS E MOTIONS DO SPRESENTER</small><h2>Imagens, vídeos e Worshipwide</h2>
         <p className="hint">Escolha imagens, vídeos e motions disponíveis na biblioteca local ou já adicionados ao setlist ativo. A prévia não altera o telão; somente o botão de envio muda a camada Fundo.</p>
         <button className="ghost" disabled={loadingLibrary} onClick={() => { setLoadingLibrary(true); postMessage({ type: "list-library", assetType: "all" }); }}>{loadingLibrary ? "Carregando biblioteca..." : "Atualizar mídias locais"}</button>
-        <label>Mídia da biblioteca<select value={selectedBackgroundGuid} onChange={e => setSelectedBackgroundGuid(e.target.value)}>
+        <label>Mídia da biblioteca<select value={selectedBackgroundGuid} onChange={e => { const guid=e.target.value; setSelectedBackgroundGuid(guid); const asset=visualAssets.find((item:any)=>item.guid===guid); if(asset) postMessage({type:"present-library-background",guid:asset.guid,thumbnail:asset.thumbnail,output,backgroundLayer}); }}>
           <option value="">Selecione imagem, vídeo ou fundo animado...</option>
           {visualAssets.map((asset: any) => <option key={asset.guid} value={asset.guid}>{asset.title || asset.name || "Mídia sem título"} · {asset.type === "worshipwide" ? "Worshipwide / Motion" : asset.type === "backgroundVideo" || asset.type === "video" ? "Vídeo / Fundo animado" : asset.type}</option>)}
         </select></label>
