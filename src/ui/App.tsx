@@ -87,6 +87,7 @@ export function App() {
   const [searchingSongs, setSearchingSongs] = useState(false);
   const [libraryAssets, setLibraryAssets] = useState<any[]>([]);
   const [selectedBackgroundGuid, setSelectedBackgroundGuid] = useState("");
+  const [songBackgroundSelections, setSongBackgroundSelections] = useState<Record<string, string>>({});
   const [lastSentBackgroundAsset, setLastSentBackgroundAsset] = useState<any | null>(null);
   const [lastSentSongSection, setLastSentSongSection] = useState<{ guid: string; index: number } | null>(null);
   const [libraryType, setLibraryType] = useState("all");
@@ -642,7 +643,13 @@ export function App() {
     } finally { setPptBusy(false); }
   };
   useEffect(() => {
-    if (tab === "live") void refreshPowerPoint();
+    if (tab === "live") {
+      void refreshPowerPoint();
+      if (!libraryAssets.length && !loadingLibrary) {
+        setLoadingLibrary(true);
+        postMessage({ type: "list-library", assetType: "all" });
+      }
+    }
   }, [tab]);
 
   function save() {
@@ -780,7 +787,7 @@ export function App() {
           <div className="verse-head"><div><strong>{song.title}</strong><small>{song.artist}{song.album ? " • " + song.album : ""}</small></div><span className="hint">Internet</span></div>
           <p className="hint">Encontrado fora da biblioteca local. Para usar no telão, importe o louvor e sua letra/licença para o SPresenter.</p>
           {song.url && <a href={song.url} target="_blank" rel="noreferrer">Abrir na Apple Music / iTunes</a>}
-        </div> : <div className="verse" key={song.guid}><div className="verse-head"><div><strong>{song.title || song.name}</strong><small>{song.artist || song.author || "Louvor cadastrado"}</small></div><button className="go" onClick={() => postMessage({ type: "get-song-sections", guid: song.guid })}>Ver partes</button></div>
+        </div> : <div className="verse" key={song.guid}><div className="verse-head"><div><strong>{song.title || song.name}</strong><small>{song.artist || song.author || "Louvor cadastrado"}</small></div><div className="actions" style={{display:"flex",alignItems:"end",gap:8,flexWrap:"wrap"}}><label style={{minWidth:210,margin:0}}>Fundo do louvor<select value={songBackgroundSelections[song.guid] || ""} disabled={!visualAssets.length} onChange={e => { const guid=e.target.value; setSongBackgroundSelections(current=>({...current,[song.guid]:guid})); if(guid) postMessage({type:"present-library-background",guid,output,backgroundLayer}); }}><option value="">{visualAssets.length ? "Selecionar fundo..." : loadingLibrary ? "Carregando mídias..." : "Nenhum fundo disponível"}</option>{visualAssets.map((asset:any)=><option key={asset.guid} value={asset.guid}>{asset.title || asset.name || "Mídia sem título"} · {asset.type === "worshipwide" ? "Motion" : asset.type === "video" || asset.type === "backgroundVideo" ? "Vídeo" : "Imagem"}</option>)}</select></label><button className="go" onClick={() => postMessage({ type: "get-song-sections", guid: song.guid })}>Ver partes</button></div></div>
           <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(220px,1fr))",gap:10,marginTop:10}}>
           {(songSections[song.guid] || []).map((section: any, index: number) => {
             const wasSent = lastSentSongSection?.guid === song.guid && lastSentSongSection.index === index;
