@@ -91,7 +91,7 @@ export function App() {
   const [youtubePlaybackStatus, setYoutubePlaybackStatus] = useState("Aguardando reprodução");
   const [busy, setBusy] = useState(false);
   const [contextVerse, setContextVerse] = useState<string | null>(null);
-  const [groupBackgrounds, setGroupBackgrounds] = useState({ Ceia: "", Palavra: "", "Dízimo": "" });
+  const [groupBackgrounds, setGroupBackgrounds] = useState({ Ceia: "", Palavra: "", "Dízimo": "", Ofertas: "" });
   const [backgroundCategory, setBackgroundCategory] = useState("Palavra");
   const [eventSchedules, setEventSchedules] = useState<EventSchedule[]>([]);
   const [scheduleDraft, setScheduleDraft] = useState<EventSchedule>(blankSchedule());
@@ -889,9 +889,9 @@ export function App() {
         <h2>Enviar somente o fundo</h2>
         <p className="hint">Escolha a categoria para projetar sua imagem padrão sem enviar ou alterar o versículo na camada Conteúdo.</p>
         <label>Categoria<select value={backgroundCategory} onChange={e => setBackgroundCategory(e.target.value)}>
-          <option value="Ceia">Ceia</option><option value="Palavra">Palavra</option><option value="Dízimo">Dízimo</option>
+          <option value="Ceia">Ceia</option><option value="Palavra">Palavra</option><option value="Dízimo">Dízimo</option><option value="Ofertas">Ofertas</option>
         </select></label>
-        <button className="wide primary" onClick={() => postMessage({ type: "present-category-background", category: backgroundCategory, output, backgroundLayer })}>Enviar somente fundo</button>
+        {groupBackgrounds[backgroundCategory as keyof typeof groupBackgrounds] && <div className="importbox" style={{margin:"10px 0"}}><strong>Imagem configurada: {backgroundCategory}</strong><img src={groupBackgrounds[backgroundCategory as keyof typeof groupBackgrounds]} alt={"Fundo " + backgroundCategory} style={{display:"block",width:"100%",maxHeight:160,objectFit:"contain",marginTop:8,borderRadius:8}} /></div>}<button className="wide primary" disabled={!groupBackgrounds[backgroundCategory as keyof typeof groupBackgrounds]} onClick={() => postMessage({ type: "present-category-background", category: backgroundCategory, backgroundSource: groupBackgrounds[backgroundCategory as keyof typeof groupBackgrounds], output, backgroundLayer })}>Enviar fundo de {backgroundCategory}</button>
         <button className="wide ghost" onClick={() => postMessage({ type: "clear-background", output, backgroundLayer })}>Remover fundo do telão</button>
       </section>
       <section className="card livebar">
@@ -950,7 +950,7 @@ export function App() {
     <section className="card">
       <small>PADRÃO VISUAL DAS MINISTRAÇÕES</small><h2>Imagens padrão por categoria</h2>
       <p className="hint">Escolha uma imagem para cada momento. Ela será usada nos versículos da categoria correspondente quando o favorito não tiver imagem própria.</p>
-      {(["Ceia", "Palavra", "Dízimo"] as const).map(category => <label key={category}>{category} — imagem padrão
+      {(["Ceia", "Palavra", "Dízimo", "Ofertas"] as const).map(category => <label key={category}>{category} — imagem padrão
         <input type="file" accept="image/jpeg,image/png,image/webp,image/gif" onChange={e => {
           const file = e.target.files?.[0]; if (!file) return;
           if (!["image/jpeg","image/png","image/webp","image/gif"].includes(file.type)) { setNotice("Escolha JPG, PNG, WEBP ou GIF."); e.target.value = ""; return; }
