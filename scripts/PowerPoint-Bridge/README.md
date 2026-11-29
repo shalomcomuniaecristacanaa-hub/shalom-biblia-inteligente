@@ -26,7 +26,7 @@ O auxiliar precisa ficar no computador que executa o SPresenter e o PowerPoint. 
 ## Segurança e limites
 
 - O serviço escuta somente em loopback (`127.0.0.1`), não aceita conexões da rede local e não deve ser exposto publicamente.
-- O limite de upload é 200 MB por apresentação.
+- O auxiliar não aplica um limite fixo de 200 MB; o tamanho prático depende do espaço temporário disponível e dos recursos do Windows/PowerPoint.
 - O auxiliar usa automação COM do PowerPoint. Vídeos, animações, transições e efeitos são renderizados pelo próprio PowerPoint, dentro das capacidades da versão instalada.
 - A apresentação é iniciada em uma janela maximizada (modo janela do PowerPoint), não em tela cheia exclusiva. Isso reduz o conflito com o SPresenter aberto no mesmo computador e mantém a reprodução nativa do arquivo original.
 - Vídeos vinculados externamente, fontes ausentes, codecs e caminhos de mídia que não estejam acessíveis no computador podem afetar a reprodução. Prefira incorporar mídias ou copiar junto os arquivos vinculados.
