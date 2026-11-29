@@ -608,7 +608,6 @@ export function App() {
   const uploadPowerPoint = async (file?: File) => {
     if (!file) return;
     if (!/\.(ppt|pptx)$/i.test(file.name)) { setPptStatus("Selecione um arquivo .ppt ou .pptx."); return; }
-    if (file.size > 200 * 1024 * 1024) { setPptStatus("O arquivo excede o limite de 200 MB."); return; }
     setPptBusy(true); setPptStatus("Enviando apresentação original ao computador...");
     try {
       const response = await fetch("http://127.0.0.1:17843/upload", {
@@ -833,7 +832,7 @@ export function App() {
           <strong>1. Arquivo da apresentação</strong>
           <label>Carregar PowerPoint (.ppt / .pptx)<input type="file" accept=".ppt,.pptx,application/vnd.ms-powerpoint,application/vnd.openxmlformats-officedocument.presentationml.presentation" disabled={pptBusy} onChange={e => { void uploadPowerPoint(e.target.files?.[0]); e.currentTarget.value = ""; }} /></label>
           {pptFileName && <p className="hint">Arquivo: {pptFileName}</p>}
-          <p className="hint">Limite de envio: 200 MB. O arquivo é copiado para uma pasta temporária do Windows e o original não é achatado nem convertido.</p>
+          <p className="hint">Sem limite fixo de tamanho no plugin. O envio depende do espaço disponível, da memória e do PowerPoint no computador auxiliar.</p>
         </div>
         <div className="importbox" style={{marginTop:12}}>
           <div className="verse-head"><div><strong>2. Controle da apresentação</strong><small>{pptStatus}</small></div><span className={pptConnected ? "tag" : "hint"}>{pptConnected ? "AUXILIAR CONECTADO" : "AGUARDANDO CONEXÃO"}</span></div>
@@ -958,7 +957,7 @@ export function App() {
           reader.onerror = () => setNotice("Não foi possível ler essa imagem.");
           reader.readAsDataURL(file);
         }} />
-        {groupBackgrounds[category] && <div className="importbox"><strong>Imagem padrão selecionada</strong><img src={groupBackgrounds[category]} alt={"Fundo padrão " + category} style={{display:"block",width:"100%",maxHeight:150,objectFit:"contain",marginTop:8,borderRadius:8}}/><button className="ghost" style={{marginTop:8}} onClick={() => setGroupBackgrounds(v => ({ ...v, [category]: "" }))}>Remover imagem</button></div>}
+        {groupBackgrounds[category] && <div className="importbox"><strong>Imagem padrão selecionada</strong><img src={groupBackgrounds[category]} alt={"Fundo padrão " + category} style={{display:"block",width:"100%",maxHeight:150,objectFit:"contain",marginTop:8,borderRadius:8}}/><div className="actions" style={{marginTop:8}}><button className="primary" onClick={() => postMessage({ type: "present-category-background", category, backgroundSource: groupBackgrounds[category], output, backgroundLayer })}>Enviar fundo de {category}</button><button className="ghost" onClick={() => setGroupBackgrounds(v => ({ ...v, [category]: "" }))}>Remover imagem</button></div></div>}
       </label>)}
       <button className="primary" onClick={() => postMessage({ type: "save-group-backgrounds", groupBackgrounds })}>Salvar imagens padrão</button>
     </section>
