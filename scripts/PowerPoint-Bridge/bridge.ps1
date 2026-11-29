@@ -45,8 +45,16 @@ function Ensure-PowerPoint {
 function Ensure-SlideShow {
   if ($null -eq $presentation) { throw "Nenhuma apresentacao foi aberta." }
   if ($null -eq $slideShow) {
-    $script:slideShow = $script:presentation.SlideShowSettings.Run()
-    Start-Sleep -Milliseconds 350
+    # Use uma janela maximizada em vez do modo exclusivo de tela cheia.
+    # Assim o PowerPoint continua exibindo o slide e o SPresenter pode
+    # permanecer aberto no mesmo computador. O arquivo original e usado:
+    # transicoes, animacoes e videos continuam sendo renderizados pelo Office.
+    $settings = $script:presentation.SlideShowSettings
+    $settings.ShowType = 3 # ppShowTypeWindow
+    $script:slideShow = $settings.Run()
+    Start-Sleep -Milliseconds 500
+    try { $script:slideShow.WindowState = 3 } catch {}
+    try { $script:slideShow.Activate() } catch {}
   }
 }
 Write-Host "Shalom PowerPoint Bridge ativo em http://127.0.0.1:$port/"
