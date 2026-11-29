@@ -797,7 +797,7 @@ export function App() {
         <small>FUNDOS E MOTIONS DO SPRESENTER</small><h2>Imagens, vídeos e Worshipwide</h2>
         <p className="hint">Escolha imagens, vídeos e motions disponíveis na biblioteca local ou já adicionados ao setlist ativo. A prévia não altera o telão; somente o botão de envio muda a camada Fundo.</p>
         <button className="ghost" disabled={loadingLibrary} onClick={() => { setLoadingLibrary(true); postMessage({ type: "list-library", assetType: "all" }); }}>{loadingLibrary ? "Carregando biblioteca..." : "Atualizar mídias locais"}</button>
-        <label>Mídia da biblioteca<select value={selectedBackgroundGuid} onChange={e => { const guid=e.target.value; setSelectedBackgroundGuid(guid); const asset=visualAssets.find((item:any)=>item.guid===guid); if(asset) postMessage({type:"present-library-background",guid:asset.guid,thumbnail:asset.thumbnail,output,backgroundLayer}); }}>
+        <label>Mídia da biblioteca<select value={selectedBackgroundGuid} onChange={e => { const guid=e.target.value; setSelectedBackgroundGuid(guid); const asset=visualAssets.find((item:any)=>item.guid===guid); if(asset) postMessage({type:"present-library-background",guid:asset.guid,output,backgroundLayer}); }}>
           <option value="">Selecione imagem, vídeo ou fundo animado...</option>
           {visualAssets.map((asset: any) => <option key={asset.guid} value={asset.guid}>{asset.title || asset.name || "Mídia sem título"} · {asset.type === "worshipwide" ? "Worshipwide / Motion" : asset.type === "backgroundVideo" || asset.type === "video" ? "Vídeo / Fundo animado" : asset.type}</option>)}
         </select></label>
@@ -805,10 +805,10 @@ export function App() {
           <div className="importbox">
             <strong>Prévia selecionada</strong>
             {selectedBackgroundAsset?.thumbnail
-              ? <img src={selectedBackgroundAsset.thumbnail} alt={selectedBackgroundAsset.title || "Prévia da mídia"} style={{display:"block",width:"100%",aspectRatio:"16/9",objectFit:"cover",marginTop:8,borderRadius:8}} />
+              ? <img src={selectedBackgroundAsset.thumbnail} alt={selectedBackgroundAsset.title || "Prévia da mídia"} style={{display:"block",width:"100%",aspectRatio:"16/9",objectFit:"contain",marginTop:8,borderRadius:8}} />
               : <div style={{marginTop:8,aspectRatio:"16/9",display:"grid",placeItems:"center",background:"rgba(120,120,120,.12)",borderRadius:8}}>Prévia não disponível</div>}
             <p className="hint">{selectedBackgroundAsset ? (selectedBackgroundAsset.title || selectedBackgroundAsset.name) + " · " + selectedBackgroundAsset.type : "Selecione uma mídia local."}</p>
-            <button className="primary wide" disabled={!selectedBackgroundAsset} onClick={() => postMessage({ type:"present-library-background", guid:selectedBackgroundAsset.guid, thumbnail:selectedBackgroundAsset.thumbnail, output, backgroundLayer })}>▶ Enviar fundo para os telões</button>
+            <button className="primary wide" disabled={!selectedBackgroundAsset} onClick={() => postMessage({ type:"present-library-background", guid:selectedBackgroundAsset.guid, output, backgroundLayer })}>▶ Enviar fundo para os telões</button>
             <button className="ghost wide" onClick={() => postMessage({ type:"clear-background", output, backgroundLayer })}>Remover fundo atual</button>
           </div>
           <div className="importbox">
