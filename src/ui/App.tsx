@@ -808,6 +808,7 @@ export function App() {
               : <div style={{marginTop:8,aspectRatio:"16/9",display:"grid",placeItems:"center",background:"rgba(120,120,120,.12)",borderRadius:8}}>Prévia não disponível</div>}
             <p className="hint">{selectedBackgroundAsset ? (selectedBackgroundAsset.title || selectedBackgroundAsset.name) + " · " + selectedBackgroundAsset.type : "Selecione uma mídia local."}</p>
             <button className="primary wide" disabled={!selectedBackgroundAsset} onClick={() => postMessage({ type:"present-library-background", guid:selectedBackgroundAsset.guid, thumbnail:selectedBackgroundAsset.thumbnail, output, backgroundLayer })}>▶ Enviar fundo para os telões</button>
+            <button className="ghost wide" onClick={() => postMessage({ type:"clear-background", output, backgroundLayer })}>Remover fundo atual</button>
           </div>
           <div className="importbox">
             <strong>Último fundo enviado</strong>
@@ -838,6 +839,7 @@ export function App() {
           <div className="verse-head"><div><strong>2. Controle da apresentação</strong><small>{pptStatus}</small></div><span className={pptConnected ? "tag" : "hint"}>{pptConnected ? "AUXILIAR CONECTADO" : "AGUARDANDO CONEXÃO"}</span></div>
           <div className="actions">
             <button className="ghost" disabled={pptBusy} onClick={refreshPowerPoint}>Testar / atualizar status</button>
+            <button className="ghost" disabled={pptBusy} onClick={() => postMessage({ type: "clear", output, contentLayer, backgroundLayer })}>Limpar telão (conteúdo e fundo)</button>
             <button className="primary" disabled={pptBusy || !pptConnected || !pptFileName} onClick={() => void runPowerPointAction("/play")}>▶ Iniciar apresentação</button>
           </div>
           <div className="actions" style={{marginTop:10}}>
@@ -890,6 +892,7 @@ export function App() {
           <option value="Ceia">Ceia</option><option value="Palavra">Palavra</option><option value="Dízimo">Dízimo</option>
         </select></label>
         <button className="wide primary" onClick={() => postMessage({ type: "present-category-background", category: backgroundCategory, output, backgroundLayer })}>Enviar somente fundo</button>
+        <button className="wide ghost" onClick={() => postMessage({ type: "clear-background", output, backgroundLayer })}>Remover fundo do telão</button>
       </section>
       <section className="card livebar">
         <div><small>DESTINO DA PROJEÇÃO</small><strong>Saída {output}</strong></div>
