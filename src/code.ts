@@ -335,6 +335,9 @@ async function present(msg: UiMessage) {
   // exatamente como está, inclusive quando existe imagem padrão cadastrada.
   await ensureStage(output, contentLayer, "content");
   spresenter.live.element(output, contentLayer, "shalom-verse").setHtml(verseHtml(verse));
+  // Reassert visibility on every send: the layer may have been hidden by the
+  // operator or by a previous black/clear action after the stage was prepared.
+  await spresenter.live.setState(output, contentLayer, { show: true, opacity: 1 });
 
   spresenter.ui.postMessage({
     type: "presented",
@@ -734,6 +737,8 @@ spresenter.ui.onmessage = async (raw: unknown) => {
       }
       await ensureStage(output, backgroundLayer, "background");
       spresenter.live.element(output, backgroundLayer, "shalom-background").setHtml(backgroundHtml(resolved, category));
+      // Updating HTML does not guarantee a previously hidden layer becomes live.
+      await spresenter.live.setState(output, backgroundLayer, { show: true, opacity: 1 });
       spresenter.ui.postMessage({ type: "notice", message: `Fundo de ${category} enviado sem alterar o versículo.` });
     } else if (msg.type === "present") await present(msg);
     else if (msg.type === "list-library") await listLibrary(msg);
