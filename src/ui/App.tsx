@@ -684,16 +684,16 @@ export function App() {
   return <main onClick={() => { if (contextVerse) setContextVerse(null); }}>
     <header><div className="brand">✦</div><div><strong>SHALOM</strong><span>BÍBLIA INTELIGENTE</span></div><i className="online" /></header>
     <section className="hero"><small>PAINEL DE MINISTRAÇÃO</small><h1>A Palavra,<br/><em>em acesso rápido.</em></h1><p>Monte suas listas de versículos e apresente com um clique.</p></section>
-    <nav>
-      <button className={tab === "dashboard" ? "active" : ""} onClick={() => setTab("dashboard")}>◷ Painel principal</button>
-      <button className={tab === "scheduler" ? "active" : ""} onClick={() => { setTab("scheduler"); setEditingSchedule(false); setScheduleDraft(blankSchedule()); if (!libraryAssets.length) { setLoadingLibrary(true); postMessage({type:"list-library",assetType:"all"}); } }}>＋ Cadastro de eventos</button>
-      <button className={tab === "live" ? "active" : ""} onClick={() => setTab("live")}>● Culto ao Vivo</button>
-      <button className={tab === "lighting" ? "active" : ""} onClick={() => setTab("lighting")}>✦ Estúdio de iluminação</button>
-      <button className={tab === "library" ? "active" : ""} onClick={() => { setTab("library"); setLoadingLibrary(true); postMessage({ type: "list-library", assetType: libraryType }); }}>▤ Biblioteca SPresenter</button>
-      <button className={tab === "categoryImages" ? "active" : ""} onClick={() => setTab("categoryImages")}>▧ Imagens do culto</button>
-      <button className={tab === "favorites" ? "active" : ""} onClick={() => setTab("favorites")}>★ Favoritos</button>
-      <button className={tab === "add" ? "active" : ""} onClick={() => { setTab("add"); if (!verse.id) setVerse(blank()); }}>＋ Adicionar</button>
-      <button className={tab === "settings" ? "active" : ""} onClick={() => setTab("settings")}>⚙ Configurações</button>
+    <nav aria-label="Navegação principal" role="tablist">
+      <button type="button" role="tab" aria-selected={tab === "dashboard"} className={tab === "dashboard" ? "active" : ""} onClick={() => setTab("dashboard")}>◷ Painel principal</button>
+      <button type="button" role="tab" aria-selected={tab === "scheduler"} className={tab === "scheduler" ? "active" : ""} onClick={() => { setTab("scheduler"); setEditingSchedule(false); setScheduleDraft(blankSchedule()); if (!libraryAssets.length) { setLoadingLibrary(true); postMessage({type:"list-library",assetType:"all"}); } }}>＋ Cadastro de eventos</button>
+      <button type="button" role="tab" aria-selected={tab === "live"} className={tab === "live" ? "active" : ""} onClick={() => setTab("live")}>● Culto ao Vivo</button>
+      <button type="button" role="tab" aria-selected={tab === "lighting"} className={tab === "lighting" ? "active" : ""} onClick={() => setTab("lighting")}>✦ Estúdio de iluminação</button>
+      <button type="button" role="tab" aria-selected={tab === "library"} className={tab === "library" ? "active" : ""} onClick={() => { setTab("library"); setLoadingLibrary(true); postMessage({ type: "list-library", assetType: libraryType }); }}>▤ Biblioteca SPresenter</button>
+      <button type="button" role="tab" aria-selected={tab === "categoryImages"} className={tab === "categoryImages" ? "active" : ""} onClick={() => setTab("categoryImages")}>▧ Imagens do culto</button>
+      <button type="button" role="tab" aria-selected={tab === "favorites"} className={tab === "favorites" ? "active" : ""} onClick={() => setTab("favorites")}>★ Favoritos</button>
+      <button type="button" role="tab" aria-selected={tab === "add"} className={tab === "add" ? "active" : ""} onClick={() => { setTab("add"); if (!verse.id) setVerse(blank()); }}>＋ Adicionar</button>
+      <button type="button" role="tab" aria-selected={tab === "settings"} className={tab === "settings" ? "active" : ""} onClick={() => setTab("settings")}>⚙ Configurações</button>
     </nav>
     {notice && <div className="notice" onClick={() => setNotice("")}>{notice}<button>×</button></div>}
 
