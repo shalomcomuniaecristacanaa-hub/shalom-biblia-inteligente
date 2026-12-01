@@ -620,7 +620,7 @@
     if (!text) throw new Error("Digite uma mensagem antes de apresentar.");
     if (!Number.isInteger(layer)) throw new Error("Selecione a camada Conteúdo.");
     await ensureStage(output, layer, "content");
-    const html = '<div style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;padding:8vw;background:transparent;color:#fff;text-align:center;font:600 clamp(28px,4vw,64px)/1.3 Arial,sans-serif;text-shadow:0 3px 18px #000;white-space:pre-wrap;">' + safeText(text) + "</div>";
+    const html = '<div style="position:absolute;top:0;left:0;width:100%;height:12%;overflow:hidden;background:#c40000;display:flex;align-items:center;white-space:nowrap;box-sizing:border-box;"><div style="display:inline-block;padding-left:100%;animation:shalom-message-marquee 22s linear infinite;color:#fff;font:700 clamp(20px,2.2vw,38px) Arial,sans-serif;text-shadow:0 1px 3px rgba(0,0,0,.55);">' + safeText(text) + "</div></div><style>@keyframes shalom-message-marquee{0%{transform:translateX(0)}100%{transform:translateX(-100%)}}</style>";
     spresenter.live.element(output, layer, "shalom-verse").setHtml(html);
     await spresenter.live.setState(output, layer, { show: true, opacity: 1 });
     spresenter.ui.postMessage({ type: "presented", message: "Mensagem informativa apresentada." });
