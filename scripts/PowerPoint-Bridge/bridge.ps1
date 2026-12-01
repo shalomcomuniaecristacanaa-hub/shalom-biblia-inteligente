@@ -75,6 +75,7 @@ try {
         continue
       }
       $route = $request.Url.AbsolutePath.TrimEnd("/")
+      Write-Host ("REQ {0} {1}" -f $request.HttpMethod, $request.Url.AbsolutePath)
       if ($request.HttpMethod -eq "GET" -and $route -eq "/health") {
         Send-Json $context 200 (Get-Status)
         continue
@@ -176,11 +177,12 @@ try {
             if ($null -ne $presentation) { try { $presentation.Close() } catch {}; $script:presentation = $null }
             Send-Json $context 200 (Get-Status)
           }
-          default { Send-Json $context 404 @{ error = "Comando nao reconhecido." } }
+          default { Write-Host ("COMANDO NAO RECONHECIDO: {0} {1}" -f $request.HttpMethod, $route); Send-Json $context 404 @{ error = ("Comando nao reconhecido: {0} {1}" -f $request.HttpMethod, $route); method = $request.HttpMethod; route = $route } }
         }
         continue
       }
-      Send-Json $context 404 @{ error = "Rota nao encontrada." }
+      Write-Host ("ROTA NAO ENCONTRADA: {0} {1}" -f $request.HttpMethod, $request.Url.AbsolutePath)
+      Send-Json $context 404 @{ error = ("Rota nao encontrada: {0} {1}" -f $request.HttpMethod, $request.Url.AbsolutePath); method = $request.HttpMethod; route = $request.Url.AbsolutePath }
     } catch {
       $detail = $_.Exception.Message
       Write-Host ("ERRO [{0}]: {1}" -f $currentStage, $detail)
