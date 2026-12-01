@@ -409,6 +409,7 @@
     }
     await ensureStage(output, contentLayer, "content");
     spresenter.live.element(output, contentLayer, "shalom-verse").setHtml(verseHtml(verse));
+    await spresenter.live.setState(output, contentLayer, { show: true, opacity: 1 });
     spresenter.ui.postMessage({
       type: "presented",
       reference: verse.reference,
@@ -788,6 +789,7 @@
         }
         await ensureStage(output, backgroundLayer, "background");
         spresenter.live.element(output, backgroundLayer, "shalom-background").setHtml(backgroundHtml(resolved, category));
+        await spresenter.live.setState(output, backgroundLayer, { show: true, opacity: 1 });
         spresenter.ui.postMessage({ type: "notice", message: `Fundo de ${category} enviado sem alterar o versículo.` });
       } else if (msg.type === "present") await present(msg);
       else if (msg.type === "list-library") await listLibrary(msg);
