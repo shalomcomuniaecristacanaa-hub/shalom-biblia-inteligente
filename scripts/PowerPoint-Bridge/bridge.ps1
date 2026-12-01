@@ -12,6 +12,7 @@ $powerPoint = $null
 $presentation = $null
 $slideShow = $null
 $blackScreen = $false
+$currentStage = "Inicializacao"
 
 function Send-Json($context, $status, $data) {
   $json = $data | ConvertTo-Json -Depth 6 -Compress
@@ -89,9 +90,16 @@ try {
         if ($extension -notin @(".ppt", ".pptx")) { throw "Selecione um arquivo .ppt ou .pptx." }
         $safeName = [guid]::NewGuid().ToString("N") + $extension
         $path = Join-Path $uploadDir $safeName
+        $currentStage = "Recebendo arquivo"
         $stream = [System.IO.File]::Create($path)
         try { $request.InputStream.CopyTo($stream) } finally { $stream.Dispose() }
-        Send-Json $context 200 @{ uploaded = $true; path = $path; name = $name; bytes = (Get-Item $path).Length }
+        $fileInfo = Get-Item -LiteralPath $path
+        if ($fileInfo.Length -le 0) {
+          Remove-Item -LiteralPath $path -Force -ErrorAction SilentlyContinue
+          throw "O arquivo recebido esta vazio. Verifique o envio pelo navegador."
+        }
+        Write-Host ("Upload concluido: {0} ({1} bytes)" -f $name, $fileInfo.Length)
+        Send-Json $context 200 @{ uploaded = $true; path = $path; name = $name; bytes = $fileInfo.Length }
         continue
       }
       if ($request.HttpMethod -eq "POST") {
@@ -101,13 +109,31 @@ try {
         if ($body) { $data = $body | ConvertFrom-Json }
         switch ($route) {
           "/open" {
+            $currentStage = "Validando arquivo para abertura"
             $path = [string]$data.path
             if (-not (Test-Path -LiteralPath $path -PathType Leaf)) { throw "Arquivo enviado nao encontrado no computador." }
             if ([System.IO.Path]::GetExtension($path).ToLowerInvariant() -notin @(".ppt", ".pptx")) { throw "Formato nao suportado. Use .ppt ou .pptx." }
+            $currentStage = "Inicializando automacao COM do PowerPoint"
             Ensure-PowerPoint
+            if ($null -eq $powerPoint) { throw "O objeto Microsoft PowerPoint.Application nao foi inicializado." }
+            if ($null -eq $powerPoint.Presentations) { throw "O PowerPoint iniciou, mas a colecao Presentations esta nula." }
             if ($null -ne $slideShow) { try { $slideShow.View.Exit() } catch {}; $script:slideShow = $null }
             if ($null -ne $presentation) { try { $presentation.Close() } catch {}; $script:presentation = $null }
-            $script:presentation = $powerPoint.Presentations.Open($path, -1, 0, -1)
+            $currentStage = "Abrindo arquivo no Microsoft PowerPoint"
+            try {
+              $openedPresentation = $powerPoint.Presentations.Open($path, -1, 0, -1)
+            } catch {
+              throw ("PowerPoint falhou ao abrir '{0}'. Detalhe COM: {1}" -f [System.IO.Path]::GetFileName($path), $_.Exception.Message)
+            }
+            if ($null -eq $openedPresentation) {
+              throw "O metodo Presentations.Open nao retornou uma apresentacao. Verifique se o arquivo e valido e se o PowerPoint exibiu algum aviso."
+            }
+            if ($null -eq $openedPresentation.Slides -or $openedPresentation.Slides.Count -lt 1) {
+              try { $openedPresentation.Close() } catch {}
+              throw "O PowerPoint abriu o arquivo, mas nao encontrou slides acessiveis."
+            }
+            $script:presentation = $openedPresentation
+            $currentStage = "Confirmando apresentacao aberta"
             $script:slideShow = $null
             $script:blackScreen = $false
             Send-Json $context 200 (Get-Status)
@@ -156,7 +182,9 @@ try {
       }
       Send-Json $context 404 @{ error = "Rota nao encontrada." }
     } catch {
-      try { Send-Json $context 500 @{ error = $_.Exception.Message } } catch {}
+      $detail = $_.Exception.Message
+      Write-Host ("ERRO [{0}]: {1}" -f $currentStage, $detail)
+      try { Send-Json $context 500 @{ error = ("Falha na etapa '{0}': {1}" -f $currentStage, $detail); stage = $currentStage } } catch {}
     }
   }
 } finally {
