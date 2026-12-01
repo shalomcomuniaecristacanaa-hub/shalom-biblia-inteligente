@@ -643,7 +643,7 @@ export function App() {
   const runPowerPointAction = async (route: string, body?: unknown) => {
     setPptBusy(true);
     try {
-      const result = await powerpointRequest(route, body);
+      const result = await powerpointRequest(route, body ?? {});
       setPptStatus(result.running ? "Apresentação em execução" : result.presentationOpen ? "Arquivo aberto no PowerPoint" : "Apresentação encerrada");
     } catch (error) {
       setPptStatus(error instanceof Error ? error.message : String(error));
