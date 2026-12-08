@@ -1,0 +1,30 @@
+name: Pull request validation
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "src/**"
+      - "tools/grandma2-bridge/**"
+      - "tests/**"
+      - "package.json"
+      - "package-lock.json"
+      - "vite.*.config.ts"
+      - "tsconfig.json"
+      - ".github/workflows/pr-validation.yml"
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+      - name: Setup Node
+        uses: actions/setup-node@v5
+        with:
+          node-version: 20
+          cache: npm
+      - name: Install dependencies
+        run: npm install
+      - name: Automated tests
+        run: npm test
+      - name: Build plugin
+        run: npm run build
