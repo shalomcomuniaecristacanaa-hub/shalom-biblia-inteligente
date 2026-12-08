@@ -1139,6 +1139,18 @@ export function App() {
           {grandmaImportStatus && <p className="hint">{grandmaImportStatus}</p>}
           {grandmaImportedXmlName && <><strong>{grandmaImportedXmlName}</strong><p className="hint">{grandmaImportedObjects.length} itens identificados (limite de prévia: 500).</p>
             {grandmaImportedObjects.length > 0 && <div className="importbox" style={{maxHeight:260,overflow:"auto"}}><table style={{width:"100%",borderCollapse:"collapse"}}><thead><tr><th style={{textAlign:"left"}}>Tipo</th><th style={{textAlign:"left"}}>Nome</th><th style={{textAlign:"left"}}>Nº / ID</th><th style={{textAlign:"left"}}>Detalhes / arquivo</th></tr></thead><tbody>{grandmaImportedObjects.slice(0,120).map((item,index)=><tr key={index}><td>{item.kind}</td><td>{item.name}</td><td>{item.number}</td><td>{item.detail || ""}</td></tr>)}</tbody></table>{grandmaImportedObjects.length>120 && <p className="hint">Mostrando os primeiros 120 itens.</p>}</div>}
+            {grandmaImportedObjects.some(item => item.kind === "Grupo") && <button className="primary" style={{marginTop:10}} onClick={() => {
+              const importedGroups = grandmaImportedObjects.filter(item => item.kind === "Grupo" && /^\\d+$/.test(item.number));
+              if (!importedGroups.length) { setGrandmaImportStatus("Nenhum grupo com número válido foi encontrado."); return; }
+              setLightingGroups(current => importedGroups.map(item => {
+                const existing = current.find(group => group.grandmaGroup === item.number);
+                return existing
+                  ? { ...existing, id:"ma-group-"+item.number, name:item.name, grandmaGroup:item.number }
+                  : { id:"ma-group-"+item.number, name:item.name, grandmaGroup:item.number, intensity:0, color:"#ffffff", movement:"fixed", colorBehavior:"static", speed:30, strobe:0 };
+              }));
+              setGrandmaImportStatus(importedGroups.length + " grupos da GrandMA2 carregados no Estúdio de Iluminação. Intensidade/cor/movimento começam neutros; nada foi enviado à mesa.");
+              setTab("lighting");
+            }}>Carregar grupos no Estúdio de Iluminação</button>}
           </>}
           <p className="hint">Importe os arquivos XML separados em uma única seleção. O export SHALOM_SEQUENCES.xml também pode conter valores de CueData e referências a presets; essas referências não são contabilizadas como presets exportados. Arquivos .show binários e ZIP ainda exigem uma etapa própria de extração/conversão.</p>
         </div>
