@@ -125,7 +125,7 @@ export function App() {
   const [grandmaSelectedLightingSceneId, setGrandmaSelectedLightingSceneId] = useState("");
   const [grandmaPendingLightingSceneId, setGrandmaPendingLightingSceneId] = useState("");
   const [grandmaImportedXmlName, setGrandmaImportedXmlName] = useState("");
-  const [grandmaImportedObjects, setGrandmaImportedObjects] = useState<{kind:string;name:string;number:string}[]>([]);
+  const [grandmaImportedObjects, setGrandmaImportedObjects] = useState<{kind:string;name:string;number:string;detail?:string}[]>([]);
   const [grandmaImportStatus, setGrandmaImportStatus] = useState("");
   const bridgeRequest = async (path: string, body?: unknown) => {
     const response = await fetch("http://127.0.0.1:17842" + path, {
@@ -279,36 +279,78 @@ export function App() {
   const [lightingPreset, setLightingPreset] = useState("custom");
   const [lightingTransition, setLightingTransition] = useState(3);
 
-  const importGrandmaXml = async (file?: File) => {
-    if (!file) return;
-    if (!/\\.xml$/i.test(file.name)) { setGrandmaImportStatus("Selecione um arquivo XML exportado pela GrandMA2. Arquivos .show completos ainda não são importados diretamente."); return; }
-    if (file.size > 10 * 1024 * 1024) { setGrandmaImportStatus("O XML deve ter até 10 MB para análise no plugin."); return; }
+  const importGrandmaXml = async (files?: FileList | File[]) => {
+    const selected = Array.from(files ?? []);
+    if (!selected.length) return;
+    if (selected.some(file => !/\\.xml$/i.test(file.name))) {
+      setGrandmaImportStatus("Selecione somente arquivos XML exportados pela GrandMA2. Arquivos .show e ZIP não são XML e não serão interpretados incorretamente.");
+      return;
+    }
+    const totalBytes = selected.reduce((sum, file) => sum + file.size, 0);
+    if (selected.some(file => file.size > 10 * 1024 * 1024) || totalBytes > 40 * 1024 * 1024) {
+      setGrandmaImportStatus("Cada XML deve ter até 10 MB e o conjunto até 40 MB.");
+      return;
+    }
     try {
-      const source = await file.text();
-      if (!source.trim() || /<!DOCTYPE|<!ENTITY/i.test(source)) throw new Error("XML vazio ou com declarações externas não permitidas.");
-      const documentXml = new DOMParser().parseFromString(source, "application/xml");
-      if (documentXml.querySelector("parsererror")) throw new Error("O arquivo não contém um XML válido.");
-      const relevant = /group|preset|sequence|cue|macro|effect|executor|fixture/i;
-      const found: {kind:string;name:string;number:string}[] = [];
-      for (const element of Array.from(documentXml.getElementsByTagName("*"))) {
-        const tag = element.tagName.split(":").pop() || element.tagName;
-        if (!relevant.test(tag)) continue;
-        const attrs = element as Element;
-        const childName = Array.from(element.children).find(child => /^name$/i.test(child.tagName.split(":").pop() || child.tagName));
-        const name = attrs.getAttribute("name") || attrs.getAttribute("Name") || childName?.textContent?.trim() || "";
-        const number = attrs.getAttribute("number") || attrs.getAttribute("Number") || attrs.getAttribute("no") || attrs.getAttribute("No") || attrs.getAttribute("id") || attrs.getAttribute("ID") || "";
-        if (name || number) found.push({kind:tag,name:name || "(sem nome)",number});
-        if (found.length >= 500) break;
+      const found: {kind:string;name:string;number:string;detail?:string}[] = [];
+      const counts = new Map<string, number>();
+      for (const file of selected) {
+        const source = await file.text();
+        if (!source.trim() || /<!DOCTYPE|<!ENTITY/i.test(source)) throw new Error(file.name + ": XML vazio ou com declarações externas não permitidas.");
+        const documentXml = new DOMParser().parseFromString(source, "application/xml");
+        if (documentXml.querySelector("parsererror")) throw new Error(file.name + ": o arquivo não contém um XML válido.");
+        const kindNames: Record<string,string> = {
+          group:"Grupo", sequ:"Sequência", sequence:"Sequência", cue:"Cue",
+          preset:"Preset", effect:"Effect", macro:"Macro", fixture:"Fixture",
+          fixturetype:"Tipo de fixture", page:"Page", executor:"Executor"
+        };
+        for (const element of Array.from(documentXml.getElementsByTagName("*"))) {
+          const tag = (element.localName || element.tagName.split(":").pop() || element.tagName).toLowerCase();
+          const kind = kindNames[tag];
+          if (!kind) continue;
+          // Preset dentro de CueData é apenas uma referência usada por um cue, não um preset exportado.
+          if (tag === "preset" && element.parentElement?.localName?.toLowerCase() === "cuedata") continue;
+          const number = element.getAttribute("index")
+            || element.getAttribute("number")
+            || element.getAttribute("no")
+            || element.getAttribute("id")
+            || "";
+          const childName = Array.from(element.children).find(child => (child.localName || child.tagName).toLowerCase() === "name");
+          const name = element.getAttribute("name") || element.getAttribute("Name") || childName?.textContent?.trim() || "";
+          if (!number && !name) continue;
+          let detail = file.name;
+          if (tag === "group") {
+            const fixtureIds = Array.from(element.getElementsByTagName("*"))
+              .filter(child => (child.localName || child.tagName).toLowerCase() === "subfixture")
+              .map(child => child.getAttribute("fix_id") || child.getAttribute("cha_id"))
+              .filter(Boolean);
+            detail += " · " + fixtureIds.length + " subfixtures";
+          } else if (tag === "sequ" || tag === "sequence") {
+            const cues = Array.from(element.children).filter(child => (child.localName || child.tagName).toLowerCase() === "cue" && child.getAttribute("nil") !== "true");
+            detail += " · " + cues.length + " cues";
+          } else if (tag === "cue") {
+            const cueNumber = Array.from(element.children).find(child => (child.localName || child.tagName).toLowerCase() === "number");
+            const actualNumber = cueNumber?.getAttribute("number");
+            if (actualNumber) detail += " · Cue " + actualNumber;
+            const dataCount = Array.from(element.getElementsByTagName("*")).filter(child => (child.localName || child.tagName).toLowerCase() === "cuedata").length;
+            detail += " · " + dataCount + " valores";
+          }
+          found.push({kind,name:name || "(sem nome)",number,detail});
+          counts.set(kind, (counts.get(kind) || 0) + 1);
+          if (found.length >= 5000) break;
+        }
+        if (found.length >= 5000) break;
       }
-      setGrandmaImportedXmlName(file.name);
+      setGrandmaImportedXmlName(selected.map(file => file.name).join(", "));
       setGrandmaImportedObjects(found);
+      const summary = [...counts.entries()].map(([kind,count]) => count + " " + kind.toLowerCase()).join(", ");
       setGrandmaImportStatus(found.length
-        ? "Leitura concluída: "+found.length+" referências encontradas. Confira a prévia; nenhum dado foi enviado ou gravado na mesa."
-        : "XML válido, mas não encontrei objetos reconhecíveis. Exporte os objetos pelo menu XML da GrandMA2 e tente novamente.");
+        ? "Leitura estruturada concluída: " + found.length + " objetos. " + (summary || "Sem categorias reconhecidas.") + ". Dados apenas pré-visualizados; nada foi enviado ou gravado na mesa."
+        : "XML válido, mas sem objetos reconhecíveis. Confirme se exportou Groups, Sequences/Cues, Presets, Fixtures, Effects e Macros.");
     } catch (error) {
       setGrandmaImportedXmlName("");
       setGrandmaImportedObjects([]);
-      setGrandmaImportStatus(error instanceof Error ? error.message : "Falha ao analisar o XML.");
+      setGrandmaImportStatus(error instanceof Error ? error.message : "Falha ao analisar os XMLs.");
     }
   };
 
@@ -1083,13 +1125,13 @@ export function App() {
         
         <div className="scheduler-section"><h3>Biblioteca da GrandMA2</h3><p className="hint">Consulta o show carregado na mesa. Os resultados são exibidos abaixo; a quantidade depende dos objetos existentes e das permissões do usuário.</p><button className="ghost" disabled={grandmaCatalogLoading} onClick={readGrandmaCatalog}>{grandmaCatalogLoading ? "Lendo show..." : "↻ Ler grupos, 12 tipos de preset, cenas e macros"}</button>{grandmaCatalog.map(item=><div className="importbox" key={item.name}><strong>{item.name}</strong><pre style={{whiteSpace:"pre-wrap",maxHeight:180,overflow:"auto"}}>{item.response}</pre></div>)}</div>
         <div className="scheduler-section"><h3>Importar biblioteca / XML da GrandMA2</h3>
-          <p className="hint">Importe um XML exportado da GrandMA2 para identificar Groups, Presets, Sequences, Cues, Macros e Effects. A importação faz uma leitura local e mostra uma prévia; não altera o show nem envia comandos à mesa.</p>
-          <label>Arquivo XML da GrandMA2<input type="file" accept=".xml,text/xml,application/xml" onChange={e => { void importGrandmaXml(e.target.files?.[0]); e.currentTarget.value = ""; }} /></label>
+          <p className="hint">Selecione vários XMLs exportados da GrandMA2 de uma só vez (Groups, Sequences/Cues, Presets, Fixtures, Effects, Macros e Pages). O leitor identifica objetos e detalhes dos grupos/cues, agrega os arquivos e mostra uma prévia local; não altera o show nem envia comandos à mesa.</p>
+          <label>Arquivo XML da GrandMA2<input type="file" accept=".xml,text/xml,application/xml" multiple onChange={e => { void importGrandmaXml(e.target.files); e.currentTarget.value = ""; }} /></label>
           {grandmaImportStatus && <p className="hint">{grandmaImportStatus}</p>}
           {grandmaImportedXmlName && <><strong>{grandmaImportedXmlName}</strong><p className="hint">{grandmaImportedObjects.length} itens identificados (limite de prévia: 500).</p>
             {grandmaImportedObjects.length > 0 && <div className="importbox" style={{maxHeight:260,overflow:"auto"}}><table style={{width:"100%",borderCollapse:"collapse"}}><thead><tr><th style={{textAlign:"left"}}>Tipo</th><th style={{textAlign:"left"}}>Nome</th><th style={{textAlign:"left"}}>Nº / ID</th></tr></thead><tbody>{grandmaImportedObjects.slice(0,120).map((item,index)=><tr key={index}><td>{item.kind}</td><td>{item.name}</td><td>{item.number}</td></tr>)}</tbody></table>{grandmaImportedObjects.length>120 && <p className="hint">Mostrando os primeiros 120 itens.</p>}</div>}
           </>}
-          <p className="hint">Para obter o XML, use a função de exportação XML da GrandMA2 e escolha os objetos desejados. Arquivos .show completos, binários ou pacotes ZIP ainda precisam de um conversor específico; não serão tratados como XML.</p>
+          <p className="hint">Importe os arquivos XML separados em uma única seleção. O export SHALOM_SEQUENCES.xml também pode conter valores de CueData e referências a presets; essas referências não são contabilizadas como presets exportados. Arquivos .show binários e ZIP ainda exigem uma etapa própria de extração/conversão.</p>
         </div>
         <div className="scheduler-section"><h3>Enviar uma cena salva do Estúdio de Iluminação</h3><p className="hint">Selecione uma cena montada no Estúdio. Cada grupo envia os presets reais mapeados (por exemplo: Group 3 At Preset 4.11), grava o resultado em Cue 1 da Sequence escolhida e executa Go após sua confirmação. A prévia de cor/intensidade do simulador não substitui presets programados na mesa.</p><label>Cena salva<select value={grandmaSelectedLightingSceneId} onChange={e=>{setGrandmaSelectedLightingSceneId(e.target.value);const selected=lightingScenes.find(scene=>scene.id===e.target.value);if(selected){setGrandmaSceneName(selected.name);}}}><option value="">Selecione uma cena...</option>{lightingScenes.map(scene=><option key={scene.id} value={scene.id}>{scene.name}</option>)}</select></label><label>Número da Sequence para gravar<input value={grandmaSequenceNumber} onChange={e=>setGrandmaSequenceNumber(e.target.value)} inputMode="numeric"/></label><button className="primary" disabled={!lightingScenes.length} onClick={sendSavedLightingSceneToGrandma}>{grandmaPendingLightingSceneId===grandmaSelectedLightingSceneId && grandmaSelectedLightingSceneId ? "CONFIRMAR E COLOCAR NO AR" : "COLOCAR CENA NO AR"}</button>{grandmaPendingLightingSceneId===grandmaSelectedLightingSceneId && grandmaSelectedLightingSceneId && <div className="importbox"><strong>Confirme a execução ao vivo</strong><p>A cena será aplicada aos grupos configurados, gravada no Cue 1 da Sequence {grandmaSequenceNumber} e executada imediatamente. Se o Cue 1 já existir, ele será substituído. Isso pode alterar os refletores ao vivo.</p><button className="ghost" onClick={()=>{setGrandmaPendingLightingSceneId("");setGrandmaBridgeStatus("Execução cancelada.");}}>Cancelar</button></div>}<p className="hint">A prévia do plugin é apenas uma simulação. Movimento, onda, ciclo, pulso, perseguição e estrobo ainda exigem programação de efeitos/presets na GrandMA2; não serão simulados como se já estivessem programados.</p></div><div className="scheduler-section"><h3>Cadastrar cena e preset na GrandMA2</h3><p className="hint">Prepare os aparelhos e valores no Programmer. O plugin consulta os endereços antes de gravar. Não executa Go nem coloca a cena no ar.</p><label>Número da Sequence<input value={grandmaSequenceNumber} onChange={e=>setGrandmaSequenceNumber(e.target.value)} inputMode="numeric" /></label><label>Nome da cena / preset<input value={grandmaSceneName} onChange={e=>setGrandmaSceneName(e.target.value)} /></label><label style={{display:"flex",alignItems:"center",gap:8}}><input type="checkbox" checked={grandmaSavePreset} onChange={e=>setGrandmaSavePreset(e.target.checked)} /> Cadastrar também um preset</label>{grandmaSavePreset && <div className="twocol"><label>Tipo de preset<select value={grandmaPresetType} onChange={e=>setGrandmaPresetType(e.target.value)}><option value="1">1 · Dimmer</option><option value="2">2 · Position</option><option value="3">3 · Gobo</option><option value="4">4 · Color</option><option value="5">5 · Beam</option><option value="6">6 · Focus</option><option value="7">7 · Shapers</option><option value="8">8 · Video</option><option value="9">9 · Control</option><option value="10">10 · Sound</option><option value="11">11 · Media</option><option value="12">12 · 3D</option></select></label><label>Número do preset<input value={grandmaPresetNumber} onChange={e=>setGrandmaPresetNumber(e.target.value)} inputMode="numeric" /></label></div>}<button className="primary" onClick={createGrandmaScene}>Verificar e cadastrar na GrandMA2</button></div>
       </details>
