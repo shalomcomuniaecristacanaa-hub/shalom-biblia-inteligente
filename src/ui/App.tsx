@@ -306,19 +306,25 @@ export function App() {
         };
         for (const element of Array.from(documentXml.getElementsByTagName("*"))) {
           const tag = (element.localName || element.tagName.split(":").pop() || element.tagName).toLowerCase();
-          const kind = kindNames[tag];
+          const inCueData = element.parentElement?.localName?.toLowerCase() === "cuedata";
+          const kind = inCueData && tag === "preset" ? "Preset referenciado" : kindNames[tag];
           if (!kind) continue;
-          // Preset dentro de CueData é apenas uma referência usada por um cue, não um preset exportado.
-          if (tag === "preset" && element.parentElement?.localName?.toLowerCase() === "cuedata") continue;
-          const number = element.getAttribute("index")
-            || element.getAttribute("number")
-            || element.getAttribute("no")
-            || element.getAttribute("id")
-            || "";
+          // O XML de Sequence inclui referências de preset dentro dos CueData; elas não são exportações completas de preset.
+          const rawIndex = element.getAttribute("index");
+          const indexedKinds = ["group","sequ","sequence","preset","effect","macro","fixture","fixturetype","page"];
+          let number = rawIndex && indexedKinds.includes(tag) ? String(Number(rawIndex) + 1)
+            : element.getAttribute("number") || element.getAttribute("no") || element.getAttribute("id") || "";
+          if (inCueData && tag === "preset") {
+            const path = Array.from(element.children)
+              .filter(child => (child.localName || child.tagName).toLowerCase() === "no")
+              .map(child => child.textContent?.trim()).filter(Boolean);
+            if (path.length) number = path.join(".");
+          }
           const childName = Array.from(element.children).find(child => (child.localName || child.tagName).toLowerCase() === "name");
           const name = element.getAttribute("name") || element.getAttribute("Name") || childName?.textContent?.trim() || "";
           if (!number && !name) continue;
           let detail = file.name;
+          if (inCueData && tag === "preset") detail += " · referência em CueData (não é export completo)";
           if (tag === "group") {
             const fixtureIds = Array.from(element.getElementsByTagName("*"))
               .filter(child => (child.localName || child.tagName).toLowerCase() === "subfixture")
@@ -326,12 +332,15 @@ export function App() {
               .filter(Boolean);
             detail += " · " + fixtureIds.length + " subfixtures";
           } else if (tag === "sequ" || tag === "sequence") {
-            const cues = Array.from(element.children).filter(child => (child.localName || child.tagName).toLowerCase() === "cue" && child.getAttribute("nil") !== "true");
+            const cues = Array.from(element.children).filter(child =>
+              (child.localName || child.tagName).toLowerCase() === "cue"
+              && child.getAttributeNS("http://www.w3.org/2001/XMLSchema-instance", "nil") !== "true"
+            );
             detail += " · " + cues.length + " cues";
           } else if (tag === "cue") {
             const cueNumber = Array.from(element.children).find(child => (child.localName || child.tagName).toLowerCase() === "number");
             const actualNumber = cueNumber?.getAttribute("number");
-            if (actualNumber) detail += " · Cue " + actualNumber;
+            if (actualNumber) { number = actualNumber; detail += " · Cue " + actualNumber; }
             const dataCount = Array.from(element.getElementsByTagName("*")).filter(child => (child.localName || child.tagName).toLowerCase() === "cuedata").length;
             detail += " · " + dataCount + " valores";
           }
