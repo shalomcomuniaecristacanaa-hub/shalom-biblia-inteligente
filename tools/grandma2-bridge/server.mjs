@@ -16,6 +16,7 @@ let loginTimer = null;
 let connectWaiter = null;
 let loginSent = false;
 let pending = [];
+let commandQueue = Promise.resolve();
 let lastError = "";
 
 let telnetRemainder = Buffer.alloc(0);
@@ -168,6 +169,14 @@ function send(command) {
     socket.write(command + "\r\n");
   });
 }
+function enqueueCommand(command) {
+  const task = commandQueue.then(async () => { if (!connected || !loggedIn) await connect(); return send(command); });
+  commandQueue = task.then(() => undefined, () => undefined);
+  return task;
+}
+function isCommandError(response) {
+  return /Error\s*#\s*\d+|UNKNOWN COMMAND|SYNTAX ERROR|ILLEGAL COMMAND|OBJECT DOES NOT EXIST|COMMAND NOT EXECUTED/i.test(response);
+}
 function json(res, status, body) {
   res.writeHead(status, { "content-type": "application/json; charset=utf-8", "access-control-allow-origin": "*", "access-control-allow-headers": "content-type", "access-control-allow-methods": "GET,POST,OPTIONS", "access-control-allow-private-network": "true", "cache-control": "no-store" });
   res.end(JSON.stringify(body));
@@ -177,6 +186,7 @@ const server = http.createServer(async (req, res) => {
   if (!["127.0.0.1", "::1", "::ffff:127.0.0.1"].includes(req.socket.remoteAddress)) return json(res, 403, { error: "Acesso permitido somente neste computador." });
   try {
     const url = new URL(req.url, `http://${HOST}:${PORT}`);
+    if (req.method === "GET" && url.pathname === "/health") return json(res, 200, { service: "shalom-grandma2-bridge", connected, loggedIn });
     if (req.method === "GET" && url.pathname === "/status") return json(res, 200, { connected, loggedIn, host: config.host, port: config.port, error: lastError });
     if (req.method !== "POST") return json(res, 404, { error: "Not found" });
     let body = "";
@@ -200,10 +210,30 @@ const server = http.createServer(async (req, res) => {
       const command = String(data.command || "").trim();
       if (!command) return json(res, 400, { error: "Comando obrigatório." });
       if (command.length > 240) return json(res, 400, { error: "Comando muito longo." });
-      if (!connected || !loggedIn) await connect();
-      const response = await send(command);
+      const response = await enqueueCommand(command);
       lastError = "";
-      return json(res, 200, { response });
+      return json(res, 200, { command, response, accepted: !isCommandError(response) });
+    }
+    if (url.pathname === "/batch") {
+      if (!Array.isArray(data.commands) || data.commands.length < 1 || data.commands.length > 100) {
+        return json(res, 400, { error: "Envie uma lista de 1 a 100 comandos." });
+      }
+      const commands = data.commands.map(value => String(value ?? "").trim());
+      if (commands.some(command => !command || command.length > 240 || /[\r\n]/.test(command))) {
+        return json(res, 400, { error: "Cada comando deve ter entre 1 e 240 caracteres e ocupar apenas uma linha." });
+      }
+      const results = [];
+      for (let index = 0; index < commands.length; index++) {
+        const response = await enqueueCommand(commands[index]);
+        const accepted = !isCommandError(response);
+        results.push({ index, command: commands[index], response, accepted });
+        if (!accepted) {
+          lastError = "Lote interrompido no comando " + (index + 1) + ": " + commands[index];
+          return json(res, 200, { completed: false, failedAt: index, results, error: lastError });
+        }
+      }
+      lastError = "";
+      return json(res, 200, { completed: true, failedAt: null, results });
     }
     if (url.pathname === "/disconnect") { closeSocket(); config.password = ""; return json(res, 200, { disconnected: true }); }
     return json(res, 404, { error: "Not found" });
