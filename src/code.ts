@@ -467,72 +467,80 @@ async function listLibrary(msg: UiMessage) {
   spresenter.ui.postMessage({ type: "library-found", assets: filtered });
 }
 async function presentLibraryBackground(msg: UiMessage) {
-  const guid = String(msg.guid ?? "");
+  const guid = String(msg.guid ?? "").trim();
   const output = String(msg.output ?? "0");
   const layer = Number(msg.backgroundLayer);
-  if (!guid || !Number.isInteger(layer)) throw new Error("Selecione uma mídia local e a camada Fundo.");
+  if (!guid || !Number.isInteger(layer) || layer < 0) {
+    throw new Error("Selecione uma mídia local e uma camada Fundo válida.");
+  }
 
   const isWorshipwide = guid.startsWith("worshipwide/");
   const asset = isWorshipwide ? null : await spresenter.assets.get(guid);
-  if (!asset && !isWorshipwide) throw new Error("Não encontrei essa mídia na biblioteca do SPresenter.");
+  if (!asset && !isWorshipwide) {
+    throw new Error("Não encontrei essa mídia na biblioteca do SPresenter.");
+  }
 
   const originalType = String((asset as any)?.type ?? (isWorshipwide ? "backgroundVideo" : ""));
   const normalizedType = originalType.toLowerCase();
-  const isImage = normalizedType === "image";
-  const isVideo = ["video", "backgroundvideo"].includes(normalizedType) || isWorshipwide;
-  if (!isWorshipwide && !isImage && !isVideo) {
-    throw new Error("Esse tipo de mídia não pode ser usado como fundo. Escolha uma imagem ou vídeo.");
+  const visualTypes = [
+    "image", "video", "backgroundvideo", "motion", "motionbackground",
+    "animatedbackground", "animated-background"
+  ];
+  if (!isWorshipwide && !visualTypes.includes(normalizedType)) {
+    throw new Error("Tipo de mídia não suportado para projeção: " + (originalType || "desconhecido") + ".");
   }
 
   const title = String((asset as any)?.title ?? (asset as any)?.name ?? (isWorshipwide ? "Fundo Worshipwide" : "Mídia local"));
 
-  // O SDK público ainda não expõe live.present. Até haver esse método,
-  // usamos o renderer do SPresenter, mas solicitamos resolução de alta definição
-  // (ou as dimensões originais quando o catálogo as informa), nunca a miniatura
-  // pequena usada apenas na lista. O HTML recebe a imagem retornada sem novo
-  // redimensionamento ou recompressão pelo plugin.
-  if (isImage) {
-    const sourceWidth = Number((asset as any)?.width ?? (asset as any)?.metadata?.width ?? 0);
-    const sourceHeight = Number((asset as any)?.height ?? (asset as any)?.metadata?.height ?? 0);
-    const outputInfo = (await spresenter.outputs.list()).find((item: any) => String(item.index) === output);
-    const outputWidth = Math.max(1920, Number((outputInfo as any)?.width ?? 1920));
-    const outputHeight = Math.max(1080, Number((outputInfo as any)?.height ?? 1080));
-    // Se a biblioteca informar o tamanho original, preserve-o. Caso contrário,
-    // peça 4K ao renderer em vez de limitar a imagem a Full HD. Limite técnico
-    // de 8K evita solicitações absurdas sem reduzir imagens comuns de alta resolução.
-    const width = Math.min(7680, Math.max(outputWidth, sourceWidth || 3840));
-    const height = Math.min(7680, Math.max(outputHeight, sourceHeight || 2160));
-    let imageSource = "";
-    try {
-      imageSource = await spresenter.thumbnails.render({
-        title,
-        asset: { guid, type: "image" }
-      }, width, height) ?? "";
-    } catch (error) {
-      console.warn(PLUGIN_TAG, "Falha ao gerar imagem em alta resolução:", error);
-    }
-    if (!imageSource) {
-      throw new Error("O SPresenter não forneceu uma imagem renderizada para projeção. A mídia aparece na biblioteca, mas não foi possível obter sua imagem em resolução de saída.");
-    }
-    await ensureStage(output, layer, "background");
-    spresenter.live.element(output, layer, "shalom-background").setHtml(backgroundHtml(imageSource, "Fundo local"));
-    await spresenter.live.setState(output, layer, { show: true, opacity: 1 });
-  } else {
-    const presentation = {
-      title,
-      asset: { guid, type: "backgroundVideo" },
-      props: {}
-    };
-    await spresenter.live.apply(output, layer, presentation);
-    await spresenter.live.setState(output, layer, { show: true, opacity: 1 });
+  // Envie a referência nativa da biblioteca diretamente ao mecanismo live do
+  // SPresenter. Não use thumbnails.render nem HTML para imagens: isso achatava
+  // a mídia, removia a reprodução de vídeo/motion e podia deixar apenas uma
+  // camada auxiliar sem conteúdo na saída principal.
+  const nativeAsset: any = isWorshipwide
+    ? { guid, type: "backgroundVideo" }
+    : {
+        ...(asset as any),
+        guid,
+        // O SPresenter identifica vídeos de fundo por backgroundVideo.
+        // Os demais tipos (imagem, motion e animações) mantêm seu tipo original.
+        type: ["video", "backgroundvideo"].includes(normalizedType)
+          ? "backgroundVideo"
+          : originalType
+      };
+
+  const presentation = {
+    title,
+    asset: nativeAsset,
+    props: {}
+  };
+
+  await spresenter.live.apply(output, layer, presentation);
+  await spresenter.live.setState(output, layer, { show: true, opacity: 1 });
+
+  // Leia novamente a saída após aplicar. Se a camada não puder ser lida,
+  // não declare sucesso: o operador precisa saber que a confirmação falhou.
+  const live = await spresenter.live.read(output);
+  const current = live?.[layer] as any;
+  const currentGuid = String(
+    current?.asset?.guid ??
+    current?.presentation?.asset?.guid ??
+    current?.guid ??
+    ""
+  );
+  if (current && currentGuid && currentGuid !== guid) {
+    throw new Error("O SPresenter não confirmou a mídia na camada selecionada. GUID esperado: " + guid + "; recebido: " + currentGuid + ".");
+  }
+  if (!current) {
+    throw new Error("O SPresenter aceitou o comando, mas a camada não retornou conteúdo ao vivo. Confira a saída principal e a camada Fundo.");
   }
 
   spresenter.ui.postMessage({
-    type: "background-presented", guid, title,
-    message: "Fundo enviado à camada Fundo."
+    type: "background-presented",
+    guid,
+    title,
+    message: "Mídia nativa aplicada à camada Fundo do SPresenter."
   });
 }
-
 async function searchSongs(msg: UiMessage) {
   const query = String(msg.query ?? "").trim();
   if (!query) throw new Error("Digite o nome de um louvor.");
