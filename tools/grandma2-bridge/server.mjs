@@ -175,7 +175,7 @@ function enqueueCommand(command) {
   return task;
 }
 function isCommandError(response) {
-  return /Error\\s*#\\s*\\d+|UNKNOWN COMMAND|SYNTAX ERROR|ILLEGAL COMMAND|OBJECT DOES NOT EXIST|COMMAND NOT EXECUTED/i.test(response);
+  return /Error\s*#\s*\d+|UNKNOWN COMMAND|SYNTAX ERROR|ILLEGAL COMMAND|OBJECT DOES NOT EXIST|COMMAND NOT EXECUTED/i.test(response);
 }
 function json(res, status, body) {
   res.writeHead(status, { "content-type": "application/json; charset=utf-8", "access-control-allow-origin": "*", "access-control-allow-headers": "content-type", "access-control-allow-methods": "GET,POST,OPTIONS", "access-control-allow-private-network": "true", "cache-control": "no-store" });
@@ -219,7 +219,7 @@ const server = http.createServer(async (req, res) => {
         return json(res, 400, { error: "Envie uma lista de 1 a 100 comandos." });
       }
       const commands = data.commands.map(value => String(value ?? "").trim());
-      if (commands.some(command => !command || command.length > 240 || /[\\r\\n]/.test(command))) {
+      if (commands.some(command => !command || command.length > 240 || /[\r\n]/.test(command))) {
         return json(res, 400, { error: "Cada comando deve ter entre 1 e 240 caracteres e ocupar apenas uma linha." });
       }
       const results = [];
