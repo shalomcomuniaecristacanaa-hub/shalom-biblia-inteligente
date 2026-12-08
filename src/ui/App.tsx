@@ -374,11 +374,13 @@ export function App() {
       }
       setGrandmaPendingLightingSceneId("");
       const replies:string[] = [];
-      for (const command of commands) {
-        const result = await bridgeRequest("/command",{command});
-        const response = String(result.response || "");
-        replies.push("> "+command+"\n"+(response || "Comando aceito; sem texto de retorno."));
-        if (hasErrors(response)) throw new Error("A GrandMA2 recusou um comando de iluminação. A sequência foi interrompida para evitar gravação incompleta.\n"+replies.join("\n\n"));
+      const batch = await bridgeRequest("/batch", { commands });
+      for (const item of (batch.results ?? [])) {
+        const response = String(item.response || "");
+        replies.push("> "+item.command+"\n"+(response || "Comando aceito; sem texto de retorno."));
+      }
+      if (!batch.completed) {
+        throw new Error("A GrandMA2 recusou o comando "+(Number(batch.failedAt)+1)+". A sequência foi interrompida antes da gravação.\n"+replies.join("\n\n"));
       }
       const storeCommand = "Store Cue 1 Sequence "+sequence+" /overwrite /noconfirm";
       const store = await bridgeRequest("/command",{command:storeCommand});
