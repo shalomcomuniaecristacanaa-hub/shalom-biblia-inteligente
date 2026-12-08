@@ -282,7 +282,7 @@ export function App() {
   const importGrandmaXml = async (files?: FileList | File[]) => {
     const selected = Array.from(files ?? []);
     if (!selected.length) return;
-    if (selected.some(file => !/\\.xml$/i.test(file.name))) {
+    if (selected.some(file => !/\.xml$/i.test(file.name))) {
       setGrandmaImportStatus("Selecione somente arquivos XML exportados pela GrandMA2. Arquivos .show e ZIP não são XML e não serão interpretados incorretamente.");
       return;
     }
