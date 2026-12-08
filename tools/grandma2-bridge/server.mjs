@@ -170,7 +170,7 @@ function send(command) {
   });
 }
 function enqueueCommand(command) {
-  const task = commandQueue.then(() => send(command));
+  const task = commandQueue.then(async () => { if (!connected || !loggedIn) await connect(); return send(command); });
   commandQueue = task.then(() => undefined, () => undefined);
   return task;
 }
@@ -210,7 +210,6 @@ const server = http.createServer(async (req, res) => {
       const command = String(data.command || "").trim();
       if (!command) return json(res, 400, { error: "Comando obrigatório." });
       if (command.length > 240) return json(res, 400, { error: "Comando muito longo." });
-      if (!connected || !loggedIn) await connect();
       const response = await enqueueCommand(command);
       lastError = "";
       return json(res, 200, { command, response, accepted: !isCommandError(response) });
@@ -223,7 +222,6 @@ const server = http.createServer(async (req, res) => {
       if (commands.some(command => !command || command.length > 240 || /[\\r\\n]/.test(command))) {
         return json(res, 400, { error: "Cada comando deve ter entre 1 e 240 caracteres e ocupar apenas uma linha." });
       }
-      if (!connected || !loggedIn) await connect();
       const results = [];
       for (let index = 0; index < commands.length; index++) {
         const response = await enqueueCommand(commands[index]);
