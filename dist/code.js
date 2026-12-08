@@ -526,58 +526,62 @@
     spresenter.ui.postMessage({ type: "library-found", assets: filtered });
   }
   async function presentLibraryBackground(msg) {
-    const guid = String(msg.guid ?? "");
+    const guid = String(msg.guid ?? "").trim();
     const output = String(msg.output ?? "0");
     const layer = Number(msg.backgroundLayer);
-    if (!guid || !Number.isInteger(layer)) throw new Error("Selecione uma mídia local e a camada Fundo.");
+    if (!guid || !Number.isInteger(layer) || layer < 0) {
+      throw new Error("Selecione uma mídia local e uma camada Fundo válida.");
+    }
     const isWorshipwide = guid.startsWith("worshipwide/");
     const asset = isWorshipwide ? null : await spresenter.assets.get(guid);
-    if (!asset && !isWorshipwide) throw new Error("Não encontrei essa mídia na biblioteca do SPresenter.");
+    if (!asset && !isWorshipwide) {
+      throw new Error("Não encontrei essa mídia na biblioteca do SPresenter.");
+    }
     const originalType = String(asset?.type ?? (isWorshipwide ? "backgroundVideo" : ""));
     const normalizedType = originalType.toLowerCase();
-    const isImage = normalizedType === "image";
-    const isVideo = ["video", "backgroundvideo"].includes(normalizedType) || isWorshipwide;
-    if (!isWorshipwide && !isImage && !isVideo) {
-      throw new Error("Esse tipo de mídia não pode ser usado como fundo. Escolha uma imagem ou vídeo.");
+    const visualTypes = [
+      "image",
+      "video",
+      "backgroundvideo",
+      "motion",
+      "motionbackground",
+      "animatedbackground",
+      "animated-background"
+    ];
+    if (!isWorshipwide && !visualTypes.includes(normalizedType)) {
+      throw new Error("Tipo de mídia não suportado para projeção: " + (originalType || "desconhecido") + ".");
     }
     const title = String(asset?.title ?? asset?.name ?? (isWorshipwide ? "Fundo Worshipwide" : "Mídia local"));
-    if (isImage) {
-      const sourceWidth = Number(asset?.width ?? asset?.metadata?.width ?? 0);
-      const sourceHeight = Number(asset?.height ?? asset?.metadata?.height ?? 0);
-      const outputInfo = (await spresenter.outputs.list()).find((item) => String(item.index) === output);
-      const outputWidth = Math.max(1920, Number(outputInfo?.width ?? 1920));
-      const outputHeight = Math.max(1080, Number(outputInfo?.height ?? 1080));
-      const width = Math.min(7680, Math.max(outputWidth, sourceWidth || 3840));
-      const height = Math.min(7680, Math.max(outputHeight, sourceHeight || 2160));
-      let imageSource = "";
-      try {
-        imageSource = await spresenter.thumbnails.render({
-          title,
-          asset: { guid, type: "image" }
-        }, width, height) ?? "";
-      } catch (error) {
-        console.warn(PLUGIN_TAG, "Falha ao gerar imagem em alta resolução:", error);
-      }
-      if (!imageSource) {
-        throw new Error("O SPresenter não forneceu uma imagem renderizada para projeção. A mídia aparece na biblioteca, mas não foi possível obter sua imagem em resolução de saída.");
-      }
-      await ensureStage(output, layer, "background");
-      spresenter.live.element(output, layer, "shalom-background").setHtml(backgroundHtml(imageSource));
-      await spresenter.live.setState(output, layer, { show: true, opacity: 1 });
-    } else {
-      const presentation = {
-        title,
-        asset: { guid, type: "backgroundVideo" },
-        props: {}
-      };
-      await spresenter.live.apply(output, layer, presentation);
-      await spresenter.live.setState(output, layer, { show: true, opacity: 1 });
+    const nativeAsset = isWorshipwide ? { guid, type: "backgroundVideo" } : {
+      ...asset,
+      guid,
+      // O SPresenter identifica vídeos de fundo por backgroundVideo.
+      // Os demais tipos (imagem, motion e animações) mantêm seu tipo original.
+      type: ["video", "backgroundvideo"].includes(normalizedType) ? "backgroundVideo" : originalType
+    };
+    const presentation = {
+      title,
+      asset: nativeAsset,
+      props: {}
+    };
+    await spresenter.live.apply(output, layer, presentation);
+    await spresenter.live.setState(output, layer, { show: true, opacity: 1 });
+    const live = await spresenter.live.read(output);
+    const current = live?.[layer];
+    const currentGuid = String(
+      current?.asset?.guid ?? current?.presentation?.asset?.guid ?? current?.guid ?? ""
+    );
+    if (current && currentGuid && currentGuid !== guid) {
+      throw new Error("O SPresenter não confirmou a mídia na camada selecionada. GUID esperado: " + guid + "; recebido: " + currentGuid + ".");
+    }
+    if (!current) {
+      throw new Error("O SPresenter aceitou o comando, mas a camada não retornou conteúdo ao vivo. Confira a saída principal e a camada Fundo.");
     }
     spresenter.ui.postMessage({
       type: "background-presented",
       guid,
       title,
-      message: "Fundo enviado à camada Fundo."
+      message: "Mídia nativa aplicada à camada Fundo do SPresenter."
     });
   }
   async function searchSongs(msg) {
