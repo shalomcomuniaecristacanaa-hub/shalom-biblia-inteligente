@@ -53,3 +53,23 @@ button:disabled { cursor: not-allowed; }
   html { scroll-behavior: auto; }
   *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
 }
+.song-background-picker { margin-top: 12px; }
+.song-background-current { display: grid; grid-template-columns: 112px minmax(0, 1fr) auto; align-items: center; gap: 12px; padding: 10px; border: 1px solid #39414d; border-radius: 10px; background: #141920; }
+.song-background-current > img, .song-background-placeholder { width: 112px; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 7px; }
+.song-background-placeholder { display: grid; place-items: center; padding: 8px; background: rgba(120,120,120,.12); color: #a8abb2; font-size: 10px; text-align: center; }
+.song-background-current-info { min-width: 0; }
+.song-background-current-info strong, .song-background-current-info small { display: block; }
+.song-background-current-info strong { color: #e5c47d; font-size: 12px; }
+.song-background-current-info small { overflow: hidden; color: #a8abb2; font-size: 11px; text-overflow: ellipsis; white-space: nowrap; }
+.song-background-gallery { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; margin-top: 10px; }
+.song-background-option { min-width: 0; padding: 7px; overflow: hidden; border: 1px solid #39414d; border-radius: 9px; background: #11161d; color: #ddd; cursor: pointer; text-align: left; }
+.song-background-option.selected { border-color: #c7a568; box-shadow: 0 0 0 1px #c7a568; }
+.song-background-option > img, .song-background-option > .song-background-placeholder { display: grid; width: 100%; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 6px; }
+.song-background-option > span:not(.song-background-placeholder), .song-background-option > small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.song-background-option > span:not(.song-background-placeholder) { margin-top: 7px; font-size: 11px; font-weight: 650; }
+.song-background-option > small { color: #a8abb2; font-size: 10px; }
+@media (max-width: 520px) {
+  .song-background-current { grid-template-columns: 88px minmax(0, 1fr); }
+  .song-background-current > img, .song-background-current > .song-background-placeholder { width: 88px; }
+  .song-background-current > button { grid-column: 1 / -1; }
+}

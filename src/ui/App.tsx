@@ -88,6 +88,7 @@ export function App() {
   const [libraryAssets, setLibraryAssets] = useState<any[]>([]);
   const [selectedBackgroundGuid, setSelectedBackgroundGuid] = useState("");
   const [songBackgroundSelections, setSongBackgroundSelections] = useState<Record<string, string>>({});
+  const [backgroundPickerSongId, setBackgroundPickerSongId] = useState("");
   const [lastSentBackgroundAsset, setLastSentBackgroundAsset] = useState<any | null>(null);
   const [lastSentSongSection, setLastSentSongSection] = useState<{ guid: string; index: number } | null>(null);
   const [libraryType, setLibraryType] = useState("all");
@@ -733,6 +734,50 @@ export function App() {
   const isVisualAsset = (asset: any) => ["image", "video", "backgroundvideo", "motion", "motionbackground", "animatedbackground", "worshipwide"].includes(String(asset.type ?? "").toLowerCase()) || String(asset.guid ?? "").startsWith("worshipwide/");
   const visualAssets = libraryAssets.filter(isVisualAsset);
   const selectedBackgroundAsset = visualAssets.find((asset: any) => asset.guid === selectedBackgroundGuid) ?? null;
+  const renderSongBackgroundPicker = (songGuid: string, songTitle: string) => {
+    const selectedGuid = songBackgroundSelections[songGuid] || "";
+    const selectedAsset = visualAssets.find((asset: any) => asset.guid === selectedGuid);
+    const isOpen = backgroundPickerSongId === songGuid;
+
+    return <div className="song-background-picker">
+      <div className="song-background-current">
+        {selectedAsset?.thumbnail
+          ? <img src={selectedAsset.thumbnail} alt={"Prévia do fundo " + (selectedAsset.title || selectedAsset.name || "")} />
+          : <div className="song-background-placeholder">{selectedAsset ? "Prévia indisponível" : "Sem fundo escolhido"}</div>}
+        <div className="song-background-current-info">
+          <strong>Fundo do louvor</strong>
+          <small>{selectedAsset ? selectedAsset.title || selectedAsset.name || selectedAsset.type : "Nenhum fundo selecionado"}</small>
+        </div>
+        <button type="button" className="ghost" aria-expanded={isOpen} onClick={() => setBackgroundPickerSongId(isOpen ? "" : songGuid)}>
+          {isOpen ? "Fechar prévias" : "Escolher fundo"}
+        </button>
+      </div>
+      {isOpen && <div className="song-background-gallery" aria-label={"Prévias de fundo para " + songTitle}>
+        {!visualAssets.length
+          ? <p className="hint">{loadingLibrary ? "Carregando imagens..." : "Nenhuma imagem, vídeo ou motion disponível na biblioteca do SPresenter."}</p>
+          : visualAssets.map((asset: any) => {
+            const selected = asset.guid === selectedGuid;
+            return <button
+              type="button"
+              key={asset.guid}
+              className={"song-background-option" + (selected ? " selected" : "")}
+              aria-pressed={selected}
+              onClick={() => {
+                setSongBackgroundSelections(current => ({ ...current, [songGuid]: asset.guid }));
+                setBackgroundPickerSongId("");
+                postMessage({ type: "present-library-background", guid: asset.guid, output, backgroundLayer });
+              }}
+            >
+              {asset.thumbnail
+                ? <img src={asset.thumbnail} alt="" loading="lazy" />
+                : <span className="song-background-placeholder">Prévia indisponível</span>}
+              <span>{asset.title || asset.name || "Mídia sem título"}</span>
+              <small>{asset.type === "worshipwide" ? "Motion" : asset.type === "video" || asset.type === "backgroundVideo" ? "Vídeo" : "Imagem"}</small>
+            </button>;
+          })}
+      </div>}
+    </div>;
+  };
 
   return <main onClick={() => { if (contextVerse) setContextVerse(null); }}>
     <header><div className="brand">✦</div><div><strong>SHALOM</strong><span>BÍBLIA INTELIGENTE</span></div><i className="online" /></header>
@@ -852,7 +897,8 @@ export function App() {
           <div className="verse-head"><div><strong>{song.title}</strong><small>{song.artist}{song.album ? " • " + song.album : ""}</small></div><span className="hint">Internet</span></div>
           <p className="hint">Encontrado fora da biblioteca local. Para usar no telão, importe o louvor e sua letra/licença para o SPresenter.</p>
           {song.url && <a href={song.url} target="_blank" rel="noreferrer">Abrir na Apple Music / iTunes</a>}
-        </div> : <div className="verse" key={song.guid}><div className="verse-head"><div><strong>{song.title || song.name}</strong><small>{song.artist || song.author || "Louvor cadastrado"}</small></div><div className="actions" style={{display:"flex",alignItems:"end",gap:8,flexWrap:"wrap"}}><label style={{minWidth:210,margin:0}}>Fundo do louvor<select value={songBackgroundSelections[song.guid] || ""} disabled={!visualAssets.length} onChange={e => { const guid=e.target.value; setSongBackgroundSelections(current=>({...current,[song.guid]:guid})); if(guid) postMessage({type:"present-library-background",guid,output,backgroundLayer}); }}><option value="">{visualAssets.length ? "Selecionar fundo..." : loadingLibrary ? "Carregando mídias..." : "Nenhum fundo disponível"}</option>{visualAssets.map((asset:any)=><option key={asset.guid} value={asset.guid}>{asset.title || asset.name || "Mídia sem título"} · {asset.type === "worshipwide" ? "Motion" : asset.type === "video" || asset.type === "backgroundVideo" ? "Vídeo" : "Imagem"}</option>)}</select></label><button className="go" onClick={() => postMessage({ type: "get-song-sections", guid: song.guid })}>Ver partes</button></div></div>
+        </div> : <div className="verse" key={song.guid}><div className="verse-head"><div><strong>{song.title || song.name}</strong><small>{song.artist || song.author || "Louvor cadastrado"}</small></div><div className="actions" style={{display:"flex",alignItems:"end",gap:8,flexWrap:"wrap"}}><button className="go" onClick={() => postMessage({ type: "get-song-sections", guid: song.guid })}>Ver partes</button></div></div>
+          {renderSongBackgroundPicker(song.guid, song.title || song.name || "Louvor")}
           <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(220px,1fr))",gap:10,marginTop:10}}>
           {(songSections[song.guid] || []).map((section: any, index: number) => {
             const wasSent = lastSentSongSection?.guid === song.guid && lastSentSongSection.index === index;
@@ -870,7 +916,7 @@ export function App() {
         </div>)}
         {!songs.some((song:any)=>song.online) && songs.length > 0 && <div className="verse"><strong>Lista pré-definida de apresentação</strong><p className="hint">Adicione os louvores encontrados à ordem do culto. Depois abra um item da lista para ver as partes e apresentar como atualmente.</p>{songs.filter((song:any)=>!song.online).map((song:any)=><button className="ghost" key={song.guid} disabled={songPlaylist.some((item:any)=>item.guid===song.guid)} onClick={()=>{const next=[...songPlaylist,{guid:song.guid,title:song.title||song.name,artist:song.artist||song.author||""}];setSongPlaylist(next);postMessage({type:"save-song-playlist",songs:next});}}>{songPlaylist.some((item:any)=>item.guid===song.guid)?"✓ Já está na lista":"＋ Adicionar à lista"} · {song.title||song.name}</button>)}</div>}
         {songPlaylist.length > 0 && <div className="verse"><div className="verse-head"><strong>Ordem de apresentação ({songPlaylist.length})</strong><button className="ghost" onClick={()=>{setSongPlaylist([]);setActivePlaylistSong("");postMessage({type:"save-song-playlist",songs:[]});}}>Limpar lista</button></div>{songPlaylist.map((item:any,index:number)=><div key={item.guid} style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:8,padding:"8px 0",borderBottom:"1px solid var(--border, #444)"}}><span>{index+1}. {item.title}</span><div className="actions"><button className="go" onClick={()=>{setActivePlaylistSong(item.guid);if(!songSections[item.guid])postMessage({type:"get-song-sections",guid:item.guid});}}>Ver partes / apresentar</button><button className="ghost" onClick={()=>{const next=songPlaylist.filter((x:any)=>x.guid!==item.guid);setSongPlaylist(next);postMessage({type:"save-song-playlist",songs:next});}}>Remover</button></div></div>)}</div>}
-        {activePlaylistSong && songPlaylist.find((item:any)=>item.guid===activePlaylistSong) && <div className="verse"><strong>Louvor selecionado: {songPlaylist.find((item:any)=>item.guid===activePlaylistSong).title}</strong><button className="ghost" onClick={()=>setActivePlaylistSong("")}>Fechar partes</button>{(songSections[activePlaylistSong]||[]).map((section:any,index:number)=><div key={index} style={{padding:10,borderBottom:"1px solid var(--border, #444)"}}><strong>{section.type||"Parte"} {index+1}</strong><p style={{whiteSpace:"pre-wrap"}}>{sectionBody(section)}</p><button className="primary" onClick={()=>postMessage({type:"present-song",guid:activePlaylistSong,index,output,contentLayer})}>▶ Apresentar esta parte</button></div>)}<button className="primary" onClick={()=>postMessage({type:"present-song",guid:activePlaylistSong,index:0,output,contentLayer})}>▶ Apresentar louvor</button></div>}
+        {activePlaylistSong && songPlaylist.find((item:any)=>item.guid===activePlaylistSong) && <div className="verse"><strong>Louvor selecionado: {songPlaylist.find((item:any)=>item.guid===activePlaylistSong).title}</strong><button className="ghost" onClick={()=>setActivePlaylistSong("")}>Fechar partes</button>{renderSongBackgroundPicker(activePlaylistSong, songPlaylist.find((item:any)=>item.guid===activePlaylistSong).title || "Louvor")}{(songSections[activePlaylistSong]||[]).map((section:any,index:number)=><div key={index} style={{padding:10,borderBottom:"1px solid var(--border, #444)"}}><strong>{section.type||"Parte"} {index+1}</strong><p style={{whiteSpace:"pre-wrap"}}>{sectionBody(section)}</p><button className="primary" onClick={()=>postMessage({type:"present-song",guid:activePlaylistSong,index,output,contentLayer})}>▶ Apresentar esta parte</button></div>)}<button className="primary" onClick={()=>postMessage({type:"present-song",guid:activePlaylistSong,index:0,output,contentLayer})}>▶ Apresentar louvor</button></div>}
         {!songs.length && !searchingSongs && !songSearchStatus && <p className="hint">Pesquise para localizar primeiro na biblioteca do SPresenter e, se não houver resultado, na internet.</p>}
         <p className="hint">A busca online mostra título, artista e álbum, com link para a loja. Letras protegidas por direitos autorais não são copiadas automaticamente; louvores cadastrados localmente continuam com prévia e envio direto.</p>
       </section>
