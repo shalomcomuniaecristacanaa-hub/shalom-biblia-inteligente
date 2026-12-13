@@ -44,3 +44,10 @@ Para executar uma cena já existente, use o comando apropriado ao seu show, por 
 - `List` exibe dados no feedback da linha de comando. Nem todos os parâmetros internos de um preset/cue são devolvidos como texto por Telnet. Exportação XML/CSV e transferência de arquivos precisam de um fluxo separado.
 - A gravação de cenas altera o show. Use número livre, confirme o Programmer e valide na mesa; não use em operação ao vivo sem teste.
 - Ainda não foi possível executar teste de rede contra a GrandMA2 física/onPC nesta etapa.
+
+
+## Execução confiável de cenas (lote)
+
+A ponte disponibiliza `POST /batch` para executar de 1 a 100 comandos em ordem estrita. Cada resposta é devolvida com índice, comando e indicador `accepted`. Se a mesa devolver erro reconhecível (por exemplo, sintaxe inválida, objeto inexistente ou comando não executado), o lote é interrompido e informa `failedAt`; nenhum comando posterior é enviado. O endpoint `GET /health` permite monitorar o processo local sem iniciar uma sessão Telnet.
+
+Os comandos são serializados também entre chamadas HTTP concorrentes, evitando que duas consultas ou operações de cena disputem o mesmo prompt Telnet. O lote não é transação atômica: comandos executados antes de uma falha permanecem aplicados. Por isso, o plugin só grava o Cue depois de confirmar que todos os comandos de preparação foram aceitos, e só executa Go depois de verificar o Cue gravado.
