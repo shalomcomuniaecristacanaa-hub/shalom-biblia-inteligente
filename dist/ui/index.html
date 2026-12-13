@@ -1,4 +1,41 @@
 <!doctype html>
-<html lang="pt-BR"><head><meta charset="UTF-8"/><meta name="viewport" content="width=device-width,initial-scale=1.0"/><title>Shalom Bíblia Inteligente</title>  <script type="module" crossorigin src="./assets/index-CS7ufb0S.js"></script>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width,initial-scale=1.0"/>
+  <title>Shalom Bíblia Inteligente</title>
+  <style>
+    html,body{margin:0;min-height:100%;background:#101319;color:#f4f1e9;font:14px/1.5 Segoe UI,Arial,sans-serif}
+    #boot-status{margin:24px;padding:18px;border:1px solid #725b35;border-radius:12px;background:#191e26;color:#f4f1e9}
+    #boot-status strong{display:block;color:#e6c47d;margin-bottom:8px}
+    #boot-status pre{white-space:pre-wrap;overflow-wrap:anywhere;color:#ffb5a8;font-size:12px}
+    #root:empty+#boot-status{display:block}
+  </style>
+  <script type="module" crossorigin src="./assets/index-CF0lc1nj.js"></script>
   <link rel="stylesheet" crossorigin href="./assets/index-BFAB9MPP.css">
-</head><body><div id="root"></div></body></html>
+</head>
+<body>
+  <div id="root"></div>
+  <div id="boot-status" role="status">
+    <strong>Shalom Bíblia Inteligente — iniciando</strong>
+    A interface está carregando. Se esta mensagem permanecer, a inicialização do painel não foi concluída.
+    <pre id="boot-error"></pre>
+  </div>
+  <script>
+    (function () {
+      function showError(value) {
+        var box = document.getElementById('boot-status');
+        var detail = document.getElementById('boot-error');
+        if (box) box.style.display = 'block';
+        if (detail) detail.textContent = String(value && (value.stack || value.message || value.reason || value) || 'Falha desconhecida');
+      }
+      window.addEventListener('error', function (event) {
+        showError(event.error || event.message || 'Erro ao carregar um recurso da interface');
+      });
+      window.addEventListener('unhandledrejection', function (event) {
+        showError(event.reason || 'Falha assíncrona não tratada');
+      });
+    })();
+  </script>
+</body>
+</html>
